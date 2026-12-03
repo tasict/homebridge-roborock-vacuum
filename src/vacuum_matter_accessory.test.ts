@@ -1,6 +1,9 @@
 import { MatterStatus } from "homebridge";
 import { RoborockVacuumMatterAccessory } from "./vacuum_matter_accessory";
 
+const { Roborock } = require("../roborockLib/roborockAPI");
+const { deviceFeatures } = require("../roborockLib/lib/deviceFeatures");
+
 const DUID = "duid-1";
 
 const ROOMS = [
@@ -92,6 +95,32 @@ function clusterUpdates(
 
 describe("RoborockVacuumMatterAccessory", () => {
   describe("cluster definition", () => {
+    it("keeps Vacuum & Mop supported for the Saros Z70's real capabilities", () => {
+      const model = "roborock.vacuum.a179";
+      const roborock = new Roborock({ log: makeLog() });
+      roborock.getProductAttribute = jest.fn(() => model);
+      roborock.vacuums[DUID] = {
+        features: new deviceFeatures(roborock, 0, "0", DUID),
+      };
+      const accessory = new RoborockVacuumMatterAccessory(
+        makeApi(),
+        makeLog(),
+        makeLog(),
+        { duid: DUID, name: "Saros Z70", sn: "SN1", productModel: model },
+        makeRoborockAPI({
+          getCleanModeCapabilities:
+            roborock.getCleanModeCapabilities.bind(roborock),
+        })
+      );
+
+      const cleanMode = (accessory.clusters as any).rvcCleanMode;
+      // Mode 2 may already be persisted by a commissioned Matter accessory.
+      expect(cleanMode.supportedModes.map((mode: any) => mode.mode)).toEqual([
+        0, 1, 2,
+      ]);
+      expect(cleanMode.currentMode).toBe(2);
+    });
+
     it("offers Vacuum, Mop, and Vacuum & Mop when the model has a water box", () => {
       const { accessory } = makeAccessory();
       const modes = (accessory.clusters as any).rvcCleanMode.supportedModes;

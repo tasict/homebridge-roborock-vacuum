@@ -225,6 +225,7 @@ class deviceFeatures {
         "roborock.vacuum.ss07",
       ].includes(robotModel),
       isWaterBoxSupported: [
+        "roborock.vacuum.a179", // Saros Z70
         "roborock.vacuum.s5e", // S5 Max
         "roborock.vacuum.s6", // S6
         "roborock.vacuum.a08", // S6 Pure
