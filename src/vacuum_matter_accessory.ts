@@ -186,6 +186,24 @@ const ROBOROCK_ERROR_TO_MATTER_ERROR: Record<number, number> = {
   254: MATTER_ERROR_DUST_BIN_FULL, // Bin full
 };
 
+// Water-slide models (default 233) take 220 + a slider position, plus a few
+// named modes, and reject the classic 201-203. They still push those legacy
+// codes (python-roborock, #1067), so a reported level is reused only when
+// such a model accepts it.
+const SLIDER_WATER_MIN = 221;
+const SLIDER_WATER_MAX = 250;
+const SLIDER_NAMED_WATER_MODES = [204, 209, 210];
+
+function isReusableWaterLevel(level: number, waterDefault: number): boolean {
+  if (waterDefault < SLIDER_WATER_MIN) {
+    return true;
+  }
+  return (
+    (level >= SLIDER_WATER_MIN && level <= SLIDER_WATER_MAX) ||
+    SLIDER_NAMED_WATER_MODES.includes(level)
+  );
+}
+
 function buildSupportedCleanModes(capabilities: CleanModeCapabilities) {
   const modes = [
     {
@@ -588,7 +606,9 @@ export class RoborockVacuumMatterAccessory extends BaseMatterAccessory {
     const fanOn =
       fanPower !== undefined && fanPower !== fanOff ? fanPower : fanDefault;
     const waterOn =
-      waterBoxMode !== undefined && waterBoxMode !== waterOff
+      waterBoxMode !== undefined &&
+      waterBoxMode !== waterOff &&
+      isReusableWaterLevel(waterBoxMode, waterDefault)
         ? waterBoxMode
         : waterDefault;
 

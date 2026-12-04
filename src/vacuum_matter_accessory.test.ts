@@ -269,6 +269,60 @@ describe("RoborockVacuumMatterAccessory", () => {
     });
   });
 
+  describe("clean mode handler", () => {
+    function makeSliderAccessory(reportedWater: number) {
+      return makeAccessory({
+        getCleanModeCapabilities: jest.fn().mockReturnValue({
+          fanOff: 105,
+          fanDefault: 102,
+          waterOff: 200,
+          waterDefault: 233,
+          mopSupported: true,
+        }),
+        getVacuumDeviceStatus: jest.fn((_duid: string, field: string) =>
+          field === "water_box_mode" ? reportedWater : 102
+        ),
+      });
+    }
+
+    it("keeps the reported water level on a classic model", async () => {
+      const { accessory, roborockAPI } = makeAccessory({
+        getVacuumDeviceStatus: jest.fn((_duid: string, field: string) =>
+          field === "water_box_mode" ? 203 : 102
+        ),
+      });
+      await (accessory.handlers as any).rvcCleanMode.changeToMode({
+        newMode: 1,
+      });
+      expect(roborockAPI.setCleanModeParameters).toHaveBeenCalledWith(DUID, {
+        fan_power: 105,
+        water_box_mode: 203,
+      });
+    });
+
+    it("keeps a slider position on a water-slide model", async () => {
+      const { accessory, roborockAPI } = makeSliderAccessory(240);
+      await (accessory.handlers as any).rvcCleanMode.changeToMode({
+        newMode: 2,
+      });
+      expect(roborockAPI.setCleanModeParameters).toHaveBeenCalledWith(DUID, {
+        fan_power: 102,
+        water_box_mode: 240,
+      });
+    });
+
+    it("does not send a pushed legacy level back to a water-slide model", async () => {
+      const { accessory, roborockAPI } = makeSliderAccessory(202);
+      await (accessory.handlers as any).rvcCleanMode.changeToMode({
+        newMode: 1,
+      });
+      expect(roborockAPI.setCleanModeParameters).toHaveBeenCalledWith(DUID, {
+        fan_power: 105,
+        water_box_mode: 233,
+      });
+    });
+  });
+
   describe("run mode handler", () => {
     it("stops (not docks) on Idle", async () => {
       const { accessory, roborockAPI } = makeAccessory();
