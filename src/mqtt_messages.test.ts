@@ -88,7 +88,11 @@ describe("cloud MQTT protocol 301 messages", () => {
 
   it("still resolves a V1 map response addressed to this client", async () => {
     const { api, client } = await createApi();
-    const resolve = jest.fn();
+    // The payload is decompressed asynchronously; wait for the answer itself
+    // rather than for a fixed time, which a busy CI runner can exceed.
+    let answered: (value: Buffer) => void = () => undefined;
+    const answer = new Promise<Buffer>((done) => (answered = done));
+    const resolve = jest.fn((value: Buffer) => answered(value));
     api.pendingRequests.set(42, {
       resolve,
       reject: jest.fn(),
@@ -110,10 +114,10 @@ describe("cloud MQTT protocol 301 messages", () => {
     ]);
 
     await deliver301(api, client, Buffer.concat([header, body]), "1.0");
-    await new Promise((done) => setTimeout(done, 50));
 
+    expect(await answer).toEqual(Buffer.from("map data"));
     expect(api.log.error).not.toHaveBeenCalled();
-    expect(resolve).toHaveBeenCalledWith(Buffer.from("map data"));
+    expect(resolve).toHaveBeenCalledTimes(1);
     expect(api.pendingRequests.has(42)).toBe(false);
   });
 });
