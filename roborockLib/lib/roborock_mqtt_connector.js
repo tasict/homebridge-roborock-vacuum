@@ -3,6 +3,7 @@
 const mqtt = require("mqtt");
 const crypto = require("crypto");
 const zlib = require("zlib");
+const { forLog } = require("./redact");
 
 // Protocol 301 header (little-endian): endpoint(15, NUL-padded)
 // unknown(1) id(2) unknown(6). Returns null when the payload is too short to
@@ -292,14 +293,14 @@ class roborock_mqtt_connector {
 
           if (dps.id !== undefined) {
             this.adapter.log.debug(
-              `Cloud message with protocol 102 and id ${dps.id} received. Result: ${JSON.stringify(dps.result)}`
+              `Cloud message with protocol 102 and id ${dps.id} received. Result: ${forLog(dps.result)}`
             );
             if (this.adapter.deviceNotify) {
               this.adapter.deviceNotify("CloudMessage", dps.result, duid);
             }
           } else {
             this.adapter.log.debug(
-              `Cloud message with protocol 102 received. Result: ${data.payload}`
+              `Cloud message with protocol 102 received. Result: ${forLog(String(data.payload))}`
             );
 
             if (typeof this.adapter.recordStatusBroadcast === "function") {
@@ -467,7 +468,7 @@ class roborock_mqtt_connector {
           }
         } else {
           this.adapter.log.debug(
-            `Received message with unknown protocol ${data.protocol} data: ${JSON.stringify(data)}.`
+            `Received message with unknown protocol ${data.protocol} data: ${forLog(data)}.`
           );
         }
       } catch (error) {

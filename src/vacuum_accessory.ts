@@ -1,6 +1,8 @@
 import { Service, PlatformAccessory, CharacteristicValue } from "homebridge";
 import RoborockPlatform from "./platform";
 
+const { forLog } = require("../roborockLib/lib/redact");
+
 /**
  * An instance of this class is created for each accessory the platform registers.
  * Each accessory may expose multiple services of different service types.
@@ -583,7 +585,7 @@ export default class RoborockVacuumAccessory {
     try {
       if (id == "CloudMessage" || id == "LocalMessage") {
         this.platform.log.debug(
-          `Updating accessory with ${id} data: ` + JSON.stringify(data)
+          `Updating accessory with ${id} data: ` + forLog(data)
         );
 
         if (data.hasOwnProperty("state")) {

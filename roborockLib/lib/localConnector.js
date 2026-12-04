@@ -3,6 +3,7 @@
 const crypto = require("crypto");
 const net = require("net");
 const dgram = require("dgram");
+const { forLog } = require("./redact");
 
 const PORT = 58866;
 const TIMEOUT = 5000; // 5 Sekunden Timeout
@@ -237,7 +238,7 @@ class localConnector {
 
                   if (this.adapter.pendingRequests.has(id)) {
                     this.adapter.log.debug(
-                      `Local message with protocol 4 and id ${id} received. Result: ${JSON.stringify(result)}`
+                      `Local message with protocol 4 and id ${id} received. Result: ${forLog(result)}`
                     );
                     const { resolve, timeout } =
                       this.adapter.pendingRequests.get(id);
@@ -651,15 +652,13 @@ class localConnector {
 
           const parsedDecodedMessage = JSON.parse(decodedMessage);
           this.adapter.log.debug(
-            `getLocalDevices parsedDecodedMessage: ${JSON.stringify(parsedDecodedMessage)}`
+            `getLocalDevices parsedDecodedMessage: ${forLog(parsedDecodedMessage)}`
           );
 
           if (parsedDecodedMessage) {
             const localKey = this.adapter.localKeys.get(
               parsedDecodedMessage.duid
             );
-            this.adapter.log.debug(`getLocalDevices localKey: ${localKey}`);
-
             if (localKey) {
               // if there's no localKey, decryption cannot work. For example when the found robot is not associated with a roborock account
               if (!devices[parsedDecodedMessage.duid]) {

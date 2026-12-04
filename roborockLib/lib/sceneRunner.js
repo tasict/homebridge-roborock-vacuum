@@ -1,5 +1,7 @@
 "use strict";
 
+const { forLog } = require("./redact");
+
 // Runs a Roborock scene ("routine") over the local connection: each item is a
 // device RPC that is replayed verbatim, one at a time. The cloud tells its own
 // runner that an item is done with a DP 130 push, which was never seen on the
@@ -220,7 +222,7 @@ class sceneRunner {
         return true;
       }
       this.adapter.log.debug(
-        `Scene "${run.name}" item ${index + 1} (${item.method}) answered ${JSON.stringify(result)}.`
+        `Scene "${run.name}" item ${index + 1} (${item.method}) answered ${forLog(result)}.`
       );
     } catch (error) {
       this.adapter.log.debug(

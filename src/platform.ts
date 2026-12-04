@@ -74,6 +74,7 @@ function installDeprecationWarningFilter(): void {
 installDeprecationWarningFilter();
 
 const Roborock = require("../roborockLib/roborockAPI").Roborock;
+const { forLog } = require("../roborockLib/lib/redact");
 
 // Spontaneous MQTT status messages arrive as schema-id "dps" maps instead of
 // named get_status fields. Translated once in the device-notify fan-out so
@@ -315,7 +316,7 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
     const self = this;
 
     self.roborockAPI.setDeviceNotify(function (id, homeData, duid) {
-      self.log.debug(`${id} notifyDeviceUpdater:${JSON.stringify(homeData)}`);
+      self.log.debug(`${id} notifyDeviceUpdater:${forLog(homeData)}`);
 
       if (id === "CloudMessage" || id === "LocalMessage") {
         // Transport messages belong to one device: unwrap the single-element

@@ -18,6 +18,7 @@ const messageQueueHandler =
   require("./lib/messageQueueHandler").messageQueueHandler;
 const { sceneRunner, DOCKED_STATES } = require("./lib/sceneRunner");
 const b01Q10 = require("./lib/b01Q10");
+const { forLog } = require("./lib/redact");
 const mqtt = require("mqtt");
 
 // Schema ids of the status fields in spontaneous status broadcasts
@@ -1170,7 +1171,7 @@ class Roborock {
       return this.userData;
     }
 
-    this.log.error(`2FA verification failed: ${JSON.stringify(loginResult)}`);
+    this.log.error(`2FA verification failed: ${forLog(loginResult)}`);
     throw new Error(
       `2FA verification failed: ${loginResult?.msg || "Unknown error"}`
     );
