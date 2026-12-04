@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.5.1
+
+- **Fix (Matter)**: The Saros Z70 (#65), Qrevo, Qrevo Edge, Qrevo Edge 2 and P30 Pro offer the Vacuum, Mop and Vacuum & Mop clean modes. They were offered Vacuum only, and a Saros Z70 whose pairing had stored Vacuum & Mop failed to start with `Can not use unsupported mode: 2. Allowed modes are 0`
+- **Fix (Matter)**: Switching a vacuum with the 30-step water slider, such as the Qrevo Edge 2 or P30 Pro, to a mop mode no longer sends it a water level it rejects. These vacuums can report the classic levels 201-203 in their status updates, and the plugin reused them; it now sends a slider value from the app's "Medium" range instead
+- **Fix (cloud)**: The cloud connection recovers after a network or broker outage (#66). While the broker was unreachable, each reconnect attempt marked the connection as up, so requests went to a connection that did not exist instead of the local fallback. Restarting a cloud session that had unanswered requests waited for those answers forever, which stopped every further reconnect until Homebridge was restarted. The connection now counts as up only once the broker has accepted the device subscription, and a restart closes the old session at once and always reconnects
+- **Change (dependencies)**: Dependencies are updated, which clears every known vulnerability reported by `npm audit`: mqtt 5.17 brings ws 8.23 (GHSA-58qx-3vcg-4xpx, GHSA-96hv-2xvq-fx4p, GHSA-37g9-w4hg-h9qr; the Roborock cloud does not use WebSocket, so the plugin was not affected), and `@homebridge/plugin-ui-utils` 2.3.1 keeps the settings page's server from crashing when an answer arrives after the settings window was closed
+
 ## 2.5.0
 
 - **New (Q10 series)**: Q10 robots (`roborock.vacuum.ss07`, such as the Q10 S5+) can be controlled (#64). They speak their own protocol: a command is a numbered data point that the robot never answers, and its status, map and rooms arrive as pushes. The plugin used to send them the commands of other models, which they ignore, so every command and poll timed out (`Cloud request with id … timed out after 10 seconds`). Start, pause, resume, stop, return to dock, Matter room cleaning and clean modes, state, battery, charging, filter and brush life, and faults now work through the Roborock cloud; see "Q10 series" in the README
