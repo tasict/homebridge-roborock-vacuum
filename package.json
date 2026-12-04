@@ -66,23 +66,27 @@
     ]
   },
   "dependencies": {
-    "@homebridge/plugin-ui-utils": "^2.1.2",
+    "@homebridge/plugin-ui-utils": "^2.3.1",
     "crc-32": "^1.2.2",
-    "mqtt": "^5.15.0",
+    "mqtt": "^5.17.0",
     "qrcode-generator": "^2.0.4"
   },
   "devDependencies": {
-    "@babel/core": "7.24.8",
-    "@babel/preset-env": "7.24.8",
-    "@babel/preset-typescript": "7.24.7",
+    "@babel/core": "7.29.17",
+    "@babel/preset-env": "7.29.17",
+    "@babel/preset-typescript": "7.29.17",
     "@types/jest": "30.0.0",
-    "@types/node": "20.14.10",
-    "@types/semver": "7.5.8",
-    "babel-jest": "30.2.0",
-    "homebridge": "^2.1.0",
-    "jest": "30.2.0",
-    "prettier": "3.3.2",
-    "rimraf": "6.0.1",
-    "typescript": "5.5.3"
+    "@types/node": "20.19.43",
+    "@types/semver": "7.8.0",
+    "babel-jest": "30.5.2",
+    "homebridge": "^2.5.1",
+    "jest": "30.5.2",
+    "prettier": "3.10.2",
+    "rimraf": "6.1.4",
+    "typescript": "7.0.2"
+  },
+  "overrides": {
+    "glob": "^14.0.7",
+    "minimatch": "^11.0.10"
   }
 }
