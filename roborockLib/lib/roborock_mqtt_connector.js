@@ -563,14 +563,19 @@ class roborock_mqtt_connector {
           clearTimeout(closeTimer);
           if (onClose) closingStream.removeListener("close", onClose);
         }
-        if (client === reconnectingClient && !this.stopped) {
-          reconnectingClient.reconnect();
-        }
       } catch (error) {
         this.adapter.catchError(
           `Failed to reconnect with error: ${error}`,
           `reconnectClient`
         );
+      }
+      // Reconnect even when the shutdown failed or timed out: end() has
+      // already set the client disconnecting, which stops MQTT.js from
+      // reconnecting on its own, and the watchdog only restarts a session
+      // that reports itself connected. An unfinished end() defers this
+      // reconnect until it completes.
+      if (client === reconnectingClient && !this.stopped) {
+        reconnectingClient.reconnect();
       }
     })().finally(() => {
       this.reconnectPromise = null;

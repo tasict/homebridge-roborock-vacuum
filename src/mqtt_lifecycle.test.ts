@@ -135,6 +135,33 @@ describe("cloud MQTT connection lifecycle", () => {
     expect(client.stream.listenerCount("close")).toBe(0);
   });
 
+  it("still reconnects when the old transport never reports its close", async () => {
+    const { connector, client, adapter } = await setup();
+    connect(client)(null, [{ qos: 0 }]);
+    const pending = connector.reconnectClient();
+    client.end.mock.calls[0][1]();
+    jest.advanceTimersByTime(10000);
+    await pending;
+    expect(adapter.catchError).toHaveBeenCalledWith(
+      expect.stringContaining("Timed out"),
+      "reconnectClient"
+    );
+    expect(client.reconnect).toHaveBeenCalledTimes(1);
+    expect(client.stream.listenerCount("close")).toBe(0);
+  });
+
+  it("still reconnects when ending the old session fails", async () => {
+    const { connector, client, adapter } = await setup();
+    const pending = connector.reconnectClient();
+    client.end.mock.calls[0][1](new Error("store close failed"));
+    await pending;
+    expect(adapter.catchError).toHaveBeenCalledWith(
+      expect.stringContaining("store close failed"),
+      "reconnectClient"
+    );
+    expect(client.reconnect).toHaveBeenCalledTimes(1);
+  });
+
   it("does not reconnect after service shutdown during an unfinished reset", async () => {
     const { connector, client } = await setup();
     const pending = connector.reconnectClient();
