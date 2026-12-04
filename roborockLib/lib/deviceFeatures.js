@@ -225,6 +225,7 @@ class deviceFeatures {
         "roborock.vacuum.ss07",
       ].includes(robotModel),
       isWaterBoxSupported: [
+        "roborock.vacuum.a179", // Saros Z70
         "roborock.vacuum.s5e", // S5 Max
         "roborock.vacuum.s6", // S6
         "roborock.vacuum.a08", // S6 Pure
@@ -252,6 +253,10 @@ class deviceFeatures {
         "roborock.vacuum.a140",
         "roborock.vacuum.a95",
         "roborock.vacuum.a159",
+        "roborock.vacuum.a185", // Qrevo
+        "roborock.vacuum.a187", // Qrevo Edge
+        "roborock.vacuum.a298", // Qrevo Edge 2
+        "roborock.vacuum.a306", // P30 Pro
         "roborock.vacuum.ss07",
       ].includes(robotModel),
       isCustomWaterBoxDistanceSupported: !!(2147483648 & this.features),

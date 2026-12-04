@@ -204,6 +204,26 @@ describe("Roborock.getCleanModeCapabilities", () => {
     };
     expect(api.getCleanModeCapabilities("d1").waterDefault).toBe(233);
   });
+
+  it.each([
+    "roborock.vacuum.a179", // Saros Z70
+    "roborock.vacuum.a185", // Qrevo
+    "roborock.vacuum.a187", // Qrevo Edge
+    "roborock.vacuum.a298", // Qrevo Edge 2
+    "roborock.vacuum.a306", // P30 Pro
+  ])("offers the mop modes on %s", (model) => {
+    const api = createApi();
+    api.getProductAttribute = jest.fn(() => model);
+    api.vacuums["d1"] = { features: new deviceFeatures(api, 0, "0", "d1") };
+    expect(api.getCleanModeCapabilities("d1").mopSupported).toBe(true);
+  });
+
+  it("keeps a vacuum without a water box on vacuum-only modes", () => {
+    const api = createApi();
+    api.getProductAttribute = jest.fn(() => "roborock.vacuum.a19"); // S4 Max
+    api.vacuums["d1"] = { features: new deviceFeatures(api, 0, "0", "d1") };
+    expect(api.getCleanModeCapabilities("d1").mopSupported).toBe(false);
+  });
 });
 
 describe("deviceFeatures new-feature string bits", () => {
