@@ -128,7 +128,7 @@
         "Press Load devices, pick HomeKit, Matter or Skip for each vacuum, then restart Homebridge."
       ]
     ],
-    "start_note": "Requires Homebridge 1.6 or later and Node.js 18.20, 20.15, 22 or 24. Matter needs Homebridge 2 with Matter turned on.",
+    "start_note": "Requires Homebridge 1.6 or later and Node.js 18.20, 20.15, 22, 24 or 26. Matter needs Homebridge 2 with Matter turned on.",
     "docs": "Full documentation",
     "support_h2": "Keep it free",
     "support_p": "The plugin has no ads and no paid version. If it saves you a few chores, a boba or a small tip helps me keep up with new Roborock models and firmware.",
@@ -267,7 +267,7 @@
         "按下 Load devices，為每台掃地機器人選擇 HomeKit、Matter 或略過，然後重新啟動 Homebridge。"
       ]
     ],
-    "start_note": "需要 Homebridge 1.6 以上，以及 Node.js 18.20、20.15、22 或 24。Matter 需要開啟 Matter 的 Homebridge 2。",
+    "start_note": "需要 Homebridge 1.6 以上，以及 Node.js 18.20、20.15、22、24 或 26。Matter 需要開啟 Matter 的 Homebridge 2。",
     "docs": "完整說明文件（英文）",
     "support_h2": "讓它維持免費",
     "support_p": "這個外掛沒有廣告，也沒有付費版。如果它幫你省下一些家事，一杯珍奶或一點贊助，能幫我持續跟上 Roborock 的新機型和新韌體。",
@@ -412,7 +412,7 @@
         "Load devices を押し、掃除機ごとに HomeKit、Matter、スキップのいずれかを選んで、Homebridge を再起動します。"
       ]
     ],
-    "start_note": "Homebridge 1.6 以降と、Node.js 18.20、20.15、22、24 のいずれかが必要です。Matter には Matter を有効にした Homebridge 2 が必要です。",
+    "start_note": "Homebridge 1.6 以降と、Node.js 18.20、20.15、22、24、26 のいずれかが必要です。Matter には Matter を有効にした Homebridge 2 が必要です。",
     "docs": "詳しいドキュメント（英語）",
     "support_h2": "無料のままで続けるために",
     "support_p": "このプラグインには広告も有料版もありません。家事が少しでも楽になっていたら、タピオカ 1 杯や少しのご支援が、Roborock の新機種や新しいファームウェアへの対応を続ける力になります。",

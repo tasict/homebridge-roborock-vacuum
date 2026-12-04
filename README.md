@@ -43,7 +43,7 @@ Most other vacuums in the Roborock app work as well; which extras (dock mop wash
 ## Requirements
 
 - A Roborock vacuum added to the Roborock app, and the email address of that Roborock account.
-- [Homebridge](https://homebridge.io) 1.6 or later, on Node.js 18.20, 20.15, 22 or 24.
+- [Homebridge](https://homebridge.io) 1.6 or later, on Node.js 18.20, 20.15, 22, 24 or 26.
 - For Matter: Homebridge 2.x with Matter enabled on the bridge the plugin runs on.
 
 ## Installation
