@@ -20,6 +20,10 @@ const RECONNECT_DELAY = 60000;
 const IP_REFRESH_MIN_INTERVAL = 60000;
 // How long the local protocol probe waits for an answer to its L01 HELLO.
 const PROBE_TIMEOUT = 3000;
+// How long a TCP connect to a vacuum may take. When a firewall or a routed
+// IoT network drops the SYN, the OS gives up only after 75 s (macOS) to
+// about 2 min (Linux), and startup waits that long for each such vacuum.
+const CONNECT_TIMEOUT = 5000;
 // PING spacing for L01 devices, which close a local connection after 60 s
 // without traffic.
 const KEEPALIVE_INTERVAL = 30000;
@@ -122,8 +126,16 @@ class localConnector {
 
     // Wrap the connect method in a promise to await its completion
     await new Promise((resolve, reject) => {
+      // destroy() with an error ends up in the error handler below, so a
+      // timed-out connect falls back to the cloud like a refused one.
+      const connectTimer = setTimeout(() => {
+        client.destroy(
+          new Error(`connect timed out after ${CONNECT_TIMEOUT / 1000} s`)
+        );
+      }, CONNECT_TIMEOUT);
       client
         .connect(LOCAL_PORT, ip, async () => {
+          clearTimeout(connectTimer);
           this.adapter.log.debug(`tcp client for ${duid} connected`);
           // A device that was demoted to the cloud path after a failed TCP
           // connect is reachable again — promote it back to local mode.
@@ -145,6 +157,7 @@ class localConnector {
           resolve();
         })
         .on("error", (error) => {
+          clearTimeout(connectTimer);
           this.adapter.log.debug(
             `error on tcp client for ${duid}. ${error.message}`
           );

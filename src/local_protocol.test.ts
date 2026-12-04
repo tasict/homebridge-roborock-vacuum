@@ -411,3 +411,49 @@ describe("localConnector keepalive", () => {
     expect(robot.connections[1].frames).toEqual([]);
   });
 });
+
+describe("local TCP connect", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it("gives up on a connect that never completes and falls back to the cloud", async () => {
+    jest.useFakeTimers({
+      doNotFake: ["nextTick", "setImmediate", "queueMicrotask"],
+    });
+    // A dropped SYN: the connect neither succeeds nor fails.
+    const connect = jest
+      .spyOn(net.Socket.prototype, "connect")
+      .mockImplementation(function (this: net.Socket) {
+        return this;
+      } as any);
+    const api = createApi();
+    api.onlineChecker = jest.fn().mockResolvedValue(true);
+
+    let settled = false;
+    const pending = api.localConnector
+      .createClient("l1", "192.0.2.10")
+      .then(() => {
+        settled = true;
+      });
+    for (let i = 0; i < 50 && connect.mock.calls.length === 0; i++) {
+      await Promise.resolve();
+    }
+    expect(connect).toHaveBeenCalledWith(
+      58867,
+      "192.0.2.10",
+      expect.any(Function)
+    );
+
+    jest.advanceTimersByTime(4999);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(settled).toBe(false);
+
+    jest.advanceTimersByTime(1);
+    await pending;
+    expect(api.remoteDevices.has("l1")).toBe(true);
+    expect(api.localConnector.reconnectTimeouts.has("l1")).toBe(true);
+    api.localConnector.shutdown();
+  });
+});
