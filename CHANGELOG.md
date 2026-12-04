@@ -2,13 +2,15 @@
 
 ## 2.5.1
 
+- **New**: Node.js 26 is supported. npm no longer warns about an unsupported engine when the plugin is installed on it
 - **Fix (Matter)**: The Saros Z70 (#65), Qrevo, Qrevo Edge, Qrevo Edge 2 and P30 Pro offer the Vacuum, Mop and Vacuum & Mop clean modes. They were offered Vacuum only, and a Saros Z70 whose pairing had stored Vacuum & Mop failed to start with `Can not use unsupported mode: 2. Allowed modes are 0`
 - **Fix (Matter)**: Switching a vacuum with the 30-step water slider, such as the Qrevo Edge 2 or P30 Pro, to a mop mode no longer sends it a water level it rejects. These vacuums can report the classic levels 201-203 in their status updates, and the plugin reused them; it now sends a slider value from the app's "Medium" range instead
 - **Fix (cloud)**: The cloud connection recovers after a network or broker outage (#66). While the broker was unreachable, each reconnect attempt marked the connection as up, so requests went to a connection that did not exist instead of the local fallback. Restarting a cloud session that had unanswered requests waited for those answers forever, which stopped every further reconnect until Homebridge was restarted. The connection now counts as up only once the broker has accepted the device subscription, and a restart closes the old session at once and always reconnects
 - **Fix (local)**: Startup no longer waits about a minute or two for each vacuum whose local address does not answer, for example behind a firewall or on a routed IoT network that drops the connection attempt. A local connection that is not up within 5 seconds now falls back to the cloud and is retried in the background, like a refused one
 - **Fix (logs)**: Debug logs no longer contain the vacuums' local keys, serial numbers, the Roborock account and the home Wi-Fi name and addresses. The HomeData refresh logged every vacuum's local key, which lets anyone on the LAN control the vacuum, and the account's e-mail address; UDP discovery logged the local key of every vacuum it found. Command results are logged with these fields replaced by `**REDACTED**`; local IP addresses are still logged
-- **New**: Node.js 26 is supported. npm no longer warns about an unsupported engine when the plugin is installed on it
-- **Change (dependencies)**: Dependencies are updated, which clears every known vulnerability reported by `npm audit`: mqtt 5.17 brings ws 8.23 (GHSA-58qx-3vcg-4xpx, GHSA-96hv-2xvq-fx4p, GHSA-37g9-w4hg-h9qr; the Roborock cloud does not use WebSocket, so the plugin was not affected), and `@homebridge/plugin-ui-utils` 2.3.1 keeps the settings page's server from crashing when an answer arrives after the settings window was closed
+- **Change (dependencies)**: Dependencies are updated, and `npm audit` reports no known vulnerability. Two of mqtt's dependencies had advisories: ws, now 8.23 (GHSA-58qx-3vcg-4xpx, GHSA-96hv-2xvq-fx4p, GHSA-37g9-w4hg-h9qr), and ip-address, now 10.7 (GHSA-mwp4-54f8-5fhr and five more). Neither affected the plugin: the Roborock cloud does not use WebSocket, and the plugin connects without a SOCKS proxy. `@homebridge/plugin-ui-utils` 2.3.1 keeps the settings page's server from crashing when an answer arrives after the settings window was closed
+
+If the plugin is useful to you, please give it a star on [GitHub](https://github.com/tasict/homebridge-roborock-vacuum). Stars help other Homebridge users find it.
 
 ## 2.5.0
 
