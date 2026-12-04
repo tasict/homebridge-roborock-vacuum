@@ -2033,13 +2033,13 @@ class Roborock {
       const segId =
         ci && typeof ci.segment_id === "number" ? ci.segment_id : -1;
       const room =
-        segId >= 0 ? this.segmentRoomNames?.[duid]?.[segId] ?? null : null;
+        segId >= 0 ? (this.segmentRoomNames?.[duid]?.[segId] ?? null) : null;
       const tSegId =
         ci && typeof ci.target_segment_id === "number"
           ? ci.target_segment_id
           : -1;
       const targetRoom =
-        tSegId >= 0 ? this.segmentRoomNames?.[duid]?.[tSegId] ?? null : null;
+        tSegId >= 0 ? (this.segmentRoomNames?.[duid]?.[tSegId] ?? null) : null;
       const state = typeof raw.state === "number" ? raw.state : null;
       const inCleaning =
         typeof raw.inCleaning === "number" ? raw.inCleaning : null;

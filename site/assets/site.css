@@ -17,13 +17,15 @@
   --floor: #fffdfc;
   --clean: #fde6e2;
   --trail: rgba(229, 65, 58, 0.16);
-  --shadow: 0 22px 50px -20px rgba(58, 24, 18, 0.3),
-    0 2px 6px rgba(58, 24, 18, 0.06);
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
-    "PingFang TC", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans TC",
+  --shadow:
+    0 22px 50px -20px rgba(58, 24, 18, 0.3), 0 2px 6px rgba(58, 24, 18, 0.06);
+  --font:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang TC",
+    "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans TC",
     "Noto Sans JP", "Microsoft JhengHei UI", "Yu Gothic UI", "Meiryo",
     sans-serif;
-  --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI",
+  --display:
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI",
     "PingFang TC", "Hiragino Sans", "Noto Sans TC", "Noto Sans JP", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
@@ -43,8 +45,8 @@
     --floor: #2c2321;
     --clean: #4a2723;
     --trail: rgba(255, 106, 95, 0.2);
-    --shadow: 0 22px 50px -20px rgba(0, 0, 0, 0.65),
-      0 2px 6px rgba(0, 0, 0, 0.3);
+    --shadow:
+      0 22px 50px -20px rgba(0, 0, 0, 0.65), 0 2px 6px rgba(0, 0, 0, 0.3);
   }
 }
 

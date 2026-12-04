@@ -6,9 +6,8 @@
 // a fixed string literal. Once loaded, the constructor is handed to the
 // compiled server implementation in dist/ui.
 (async () => {
-  const { HomebridgePluginUiServer } = await import(
-    "@homebridge/plugin-ui-utils"
-  );
+  const { HomebridgePluginUiServer } =
+    await import("@homebridge/plugin-ui-utils");
   const { startUiServer } = require("../dist/ui/index.js");
   startUiServer(HomebridgePluginUiServer);
 })().catch((error) => {

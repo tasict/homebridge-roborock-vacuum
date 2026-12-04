@@ -139,7 +139,7 @@ class deviceFeatures {
       str.charAt(str.length - 1 - Math.floor(bit / 4)),
       16
     );
-    return Number.isFinite(nibble) && !!((nibble >> bit % 4) & 1);
+    return Number.isFinite(nibble) && !!((nibble >> (bit % 4)) & 1);
   }
 
   getFeatureList() {
