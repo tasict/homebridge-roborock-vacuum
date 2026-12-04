@@ -41,6 +41,7 @@ class roborock_mqtt_connector {
   }
 
   async initUser(userdata) {
+    this.stopped = false;
     rriot = userdata.rriot;
 
     endpoint = this.md5bin(rriot.k).subarray(8, 14).toString("base64"); // Could be a random but rather static string. The app generates it on first run.
@@ -51,6 +52,8 @@ class roborock_mqtt_connector {
       username: mqttUser,
       password: mqttPassword,
       keepalive: 30,
+      // Subscribe after every CONNACK and wait for its SUBACK below.
+      resubscribe: false,
     });
   }
 
@@ -90,13 +93,12 @@ class roborock_mqtt_connector {
     });
 
     client.on("reconnect", (error) => {
+      this.connected = false;
       if (error) {
         this.adapter.catchError(
           `Failed to reconnect to MQTT server.`,
           `mqtt client reconnect`
         );
-      } else {
-        this.subscribeAndMarkConnected(timeout, `client.on("reconnect")`);
       }
       this.adapter.log.info(`MQTT connection reconnect.`);
     });
@@ -117,7 +119,15 @@ class roborock_mqtt_connector {
   // local-connection fallback. Note the broker signals a rejected
   // subscription via qos 128 in the grant, not via err.
   subscribeAndMarkConnected(connectTimeout, context) {
+    const subscribingClient = client;
+    if (!subscribingClient.connected) {
+      this.connected = false;
+      return;
+    }
     client.subscribe(`rr/m/o/${rriot.u}/${mqttUser}/#`, (err, granted) => {
+      if (client !== subscribingClient || this.stopped) {
+        return;
+      }
       const rejected = !err && granted && granted[0] && granted[0].qos === 128;
 
       if (err || rejected) {
@@ -129,6 +139,9 @@ class roborock_mqtt_connector {
         return;
       }
 
+      if (!subscribingClient.connected || !granted || granted.length === 0) {
+        return;
+      }
       clearTimeout(connectTimeout);
       this.connected = true;
     });
@@ -481,12 +494,15 @@ class roborock_mqtt_connector {
   }
 
   isConnected() {
-    return this.connected;
+    return (
+      this.connected && !!client && client.connected && !client.disconnecting
+    );
   }
 
   // Tear down the cloud MQTT connection on service stop so no reconnect
   // loop or keepalive timer outlives the adapter.
   disconnectClient() {
+    this.stopped = true;
     if (client) {
       try {
         client.end(true);
@@ -498,18 +514,73 @@ class roborock_mqtt_connector {
   }
 
   async reconnectClient() {
-    if (client) {
+    if (!client || this.stopped) {
+      return;
+    }
+    if (this.reconnectPromise) {
+      return this.reconnectPromise;
+    }
+
+    const reconnectingClient = client;
+    this.connected = false;
+    this.reconnectPromise = (async () => {
       try {
         this.adapter.log.info("Reconnecting mqtt client!");
-        await client.end();
-        client.reconnect();
+        // A graceful end waits forever for unacknowledged QoS 1 packets when
+        // the broker is offline. end() returns the client, not a promise.
+        const closingStream = reconnectingClient.stream;
+        // Offline MQTT.js may finish end() before the old transport closes.
+        // Its late close event must run before a new connection is created.
+        let closeTimer;
+        let onClose;
+        try {
+          await new Promise((resolve, reject) => {
+            let endFinished = false;
+            let streamFinished = !closingStream || closingStream.closed;
+            const finish = () => {
+              if (endFinished && streamFinished) resolve();
+            };
+            if (!streamFinished) {
+              onClose = () => {
+                streamFinished = true;
+                finish();
+              };
+              closingStream.once("close", onClose);
+            }
+            closeTimer = setTimeout(() => {
+              reject(new Error("Timed out waiting for MQTT client to end"));
+            }, 10000);
+            closeTimer.unref?.();
+            reconnectingClient.end(true, (error) => {
+              if (error) reject(error);
+              else {
+                endFinished = true;
+                finish();
+              }
+            });
+          });
+        } finally {
+          clearTimeout(closeTimer);
+          if (onClose) closingStream.removeListener("close", onClose);
+        }
       } catch (error) {
         this.adapter.catchError(
           `Failed to reconnect with error: ${error}`,
           `reconnectClient`
         );
       }
-    }
+      // Reconnect even when the shutdown failed or timed out: end() has
+      // already set the client disconnecting, which stops MQTT.js from
+      // reconnecting on its own, and the watchdog only restarts a session
+      // that reports itself connected. An unfinished end() defers this
+      // reconnect until it completes.
+      if (client === reconnectingClient && !this.stopped) {
+        reconnectingClient.reconnect();
+      }
+    })().finally(() => {
+      this.reconnectPromise = null;
+    });
+    return this.reconnectPromise;
   }
 
   md5hex(str) {
