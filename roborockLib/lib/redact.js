@@ -22,9 +22,11 @@ const SENSITIVE_FIELDS = new Set(
     "bssid",
     "ssid",
     "lat",
+    "lon",
     "long",
     "latitude",
     "longitude",
+    "geoName",
   ].map((field) => field.toLowerCase())
 );
 

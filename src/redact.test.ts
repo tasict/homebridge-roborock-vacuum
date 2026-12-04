@@ -8,6 +8,9 @@ describe("redact", () => {
           { duid: "d1", name: "Robo", localKey: "0123456789abcdef", sn: "R1" },
         ],
         rriot: { u: "user", s: "secret", k: "key" },
+        lat: 25.0339,
+        lon: 121.5645,
+        geoName: "Taipei",
       }),
       ack: true,
       account: "someone@example.com",
@@ -19,6 +22,8 @@ describe("redact", () => {
     expect(line).not.toContain("R1");
     expect(line).not.toContain("someone@example.com");
     expect(line).not.toContain("secret");
+    expect(line).not.toContain("121.5645");
+    expect(line).not.toContain("Taipei");
     expect(line).toContain("d1");
     expect(line).toContain("Robo");
   });
