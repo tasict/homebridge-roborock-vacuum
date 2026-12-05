@@ -233,7 +233,7 @@ The switch appears on the plugin's **existing HomeKit/HAP bridge**. If that brid
 
 Turning the switch **ON** sends the vacuum back to its dock. The switch resets to **OFF** after the command succeeds or fails, ready for the next use. **OFF** has no effect on the vacuum. Its switch state indicates an action request, not whether the vacuum is currently docked. The native Matter vacuum's **Idle** command continues to stop it where it is.
 
-The default German name is `<vacuum name> zur Station`. Other languages use the vacuum's name followed by the translated return-to-dock command, with **"Return to Dock"** as the fallback. You can rename the switch in your home app.
+The switch is named after the vacuum, followed by "return to dock" in the language chosen with `language`, for example `Saros Z70 Return to dock` or, in German, `Saros Z70 zur Station`. The name is given when the switch is added, so changing `language` later does not rename it. You can rename the switch in your home app.
 
 For an Apple Home arrival automation, choose the desired arrival trigger, select this action switch and set it to **ON**. Each run requests a return to the dock; the automatic reset makes the switch ready for the next arrival.
 

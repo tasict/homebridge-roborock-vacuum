@@ -1078,9 +1078,8 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
       }
       return;
     }
-    const label = this.platformConfig.language?.startsWith("de")
-      ? "zur Station"
-      : this.roborockAPI.getTranslation?.("app_charge") || "Return to Dock";
+    const label =
+      this.roborockAPI.getTranslation?.("app_charge") || "Return to dock";
     const accessory =
       cached ||
       new this.api.platformAccessory<ReturnToDockContext>(

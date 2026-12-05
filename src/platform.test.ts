@@ -315,6 +315,12 @@ function setupActionPlatform(extraConfig: Record<string, unknown> = {}) {
   // cache isolation across protocol choices here.
   result.platform.createRoborockAccessory = jest.fn();
   result.roborockAPI.app_charge = jest.fn().mockResolvedValue(undefined);
+  // Names come from the bundled catalog the API loads for `language`.
+  const language = (extraConfig.language as string | undefined) ?? "de";
+  const catalog = require(`../roborockLib/i18n/${language}/translations.json`);
+  result.roborockAPI.getTranslation = jest.fn(
+    (key: string) => catalog[key] || key
+  );
   return result;
 }
 function cachedAction(api: any, duid = "dev1") {
@@ -376,6 +382,22 @@ describe("RoborockPlatform optional HomeKit return-to-dock actions", () => {
       2
     );
     expect(matterItems.some((a: any) => a.context?.returnToDock)).toBe(false);
+  });
+
+  it.each([
+    ["en", "Saros Z70 Return to dock"],
+    ["zh-tw", "Saros Z70 返回基座"],
+    ["zh-cn", "Saros Z70 返回基座"],
+  ])("names the action from the %s catalog", async (language, displayName) => {
+    const { api, platform } = setupActionPlatform({
+      language,
+      returnToDockDevices: "dev1",
+    });
+    await platform.configurePlugin();
+    await platform.discoverDevices();
+    expect(hapRegistered(api).map((a: any) => a.displayName)).toEqual([
+      displayName,
+    ]);
   });
 
   it("also publishes actions for HAP vacuums and never duplicates them on rediscovery", async () => {
