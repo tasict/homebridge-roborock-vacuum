@@ -285,3 +285,224 @@ describe("RoborockPlatform Matter scene buttons", () => {
     expect(sceneOwners).toEqual(["dev2"]);
   });
 });
+
+let actionHap: any;
+beforeAll(async () => {
+  // Use the real HAP implementation; Homebridge 2.5 ships it as ESM.
+  actionHap = await import(
+    require.resolve("@homebridge/hap-nodejs", {
+      paths: [require.resolve("homebridge")],
+    })
+  );
+});
+function setupActionPlatform(extraConfig: Record<string, unknown> = {}) {
+  const result = setupMatterPlatform({
+    devices: [
+      { duid: "dev1", name: "Saros Z70" },
+      { duid: "dev2", name: "S8" },
+    ],
+    extraConfig: {
+      returnToDockDevices: ["dev1", "dev2"],
+      language: "de",
+      ...extraConfig,
+    },
+  });
+  (result.api as any).hap = actionHap;
+  (result.api as any).platformAccessory = class extends actionHap.Accessory {
+    context: any = {};
+  };
+  // HAP vacuum behavior has its own tests; exercise action registration and
+  // cache isolation across protocol choices here.
+  result.platform.createRoborockAccessory = jest.fn();
+  result.roborockAPI.app_charge = jest.fn().mockResolvedValue(undefined);
+  return result;
+}
+function cachedAction(api: any, duid = "dev1") {
+  const a = new api.platformAccessory(
+    "My dock action",
+    actionHap.uuid.generate(`roborock-return-to-dock:${duid}`)
+  );
+  a.context = { duid, returnToDock: true };
+  a.addService(actionHap.Service.Switch).updateCharacteristic(
+    actionHap.Characteristic.On,
+    true
+  );
+  return a;
+}
+function hapRegistered(api: any) {
+  return api.registerPlatformAccessories.mock.calls.flatMap(
+    (call: unknown[]) => call[2] as any[]
+  );
+}
+
+describe("RoborockPlatform optional HomeKit return-to-dock actions", () => {
+  it("is disabled by default", async () => {
+    const { api, platform } = setupActionPlatform({
+      returnToDockDevices: undefined,
+    });
+    await platform.configurePlugin();
+    await platform.discoverDevices();
+    expect(hapRegistered(api)).toEqual([]);
+  });
+
+  it("publishes both opted-in actions over HAP alongside native Matter vacuums", async () => {
+    const { api, matter, platform } = setupActionPlatform({
+      matterSceneDevices: "",
+    });
+    await platform.configurePlugin();
+    await platform.discoverDevices();
+    const actions = hapRegistered(api);
+    expect(actions.map((a: any) => a.displayName)).toEqual([
+      "Saros Z70 zur Station",
+      "S8 zur Station",
+    ]);
+    expect(actions.map((a: any) => a.context.duid)).toEqual(["dev1", "dev2"]);
+    expect(
+      actions.every((a: any) => a.getService(actionHap.Service.Switch))
+    ).toBe(true);
+    const matterItems = matter.registerPlatformAccessories.mock.calls.flatMap(
+      (call: unknown[]) => call[2] as any[]
+    );
+    expect(matterItems.filter((a: any) => a.deviceType === "rvc")).toHaveLength(
+      2
+    );
+    expect(matterItems.some((a: any) => a.context?.returnToDock)).toBe(false);
+  });
+
+  it("also publishes actions for HAP vacuums and never duplicates them on rediscovery", async () => {
+    const { api, platform } = setupActionPlatform({ matterDevices: "" });
+    await platform.configurePlugin();
+    await platform.discoverDevices();
+    await platform.discoverDevices();
+    expect(
+      hapRegistered(api).filter((a: any) => a.context?.returnToDock)
+    ).toHaveLength(2);
+  });
+
+  it("restores cache handlers and OFF even when login fails, without removing opted-in actions", async () => {
+    const { api, platform, roborockAPI } = setupActionPlatform();
+    roborockAPI.isInited = jest.fn(() => false);
+    const cached = cachedAction(api);
+    platform.configureAccessory(cached);
+    expect(
+      cached
+        .getService(actionHap.Service.Switch)
+        .getCharacteristic(actionHap.Characteristic.On).value
+    ).toBe(false);
+    await platform.configurePlugin();
+    await platform.discoverDevices();
+    expect(api.unregisterPlatformAccessories).not.toHaveBeenCalled();
+    expect(roborockAPI.app_charge).not.toHaveBeenCalled();
+  });
+
+  it.each(["dev1", ""])(
+    "keeps cached action identity across vacuum protocol choice (%s)",
+    async (matterDevices) => {
+      const { api, platform } = setupActionPlatform({
+        matterDevices,
+        returnToDockDevices: "dev1",
+      });
+      const cached = cachedAction(api);
+      platform.configureAccessory(cached);
+      await platform.configurePlugin();
+      await platform.discoverDevices();
+      expect(api.unregisterPlatformAccessories).not.toHaveBeenCalledWith(
+        PLUGIN_NAME,
+        PLATFORM_NAME,
+        [cached]
+      );
+      expect(hapRegistered(api).some((a: any) => a.context?.returnToDock)).toBe(
+        false
+      );
+      expect((platform as any).returnToDockAccessories.get(cached.UUID)).toBe(
+        cached
+      );
+      expect((platform as any).accessories).not.toContain(cached);
+    }
+  );
+
+  it.each([{ returnToDockDevices: "" }, { skipDevices: "dev1" }])(
+    "removes only an explicitly disabled or skipped action (%p)",
+    async (config) => {
+      const { api, platform } = setupActionPlatform(config);
+      const cached = cachedAction(api);
+      platform.configureAccessory(cached);
+      await platform.configurePlugin();
+      await platform.discoverDevices();
+      expect(api.unregisterPlatformAccessories).toHaveBeenCalledWith(
+        PLUGIN_NAME,
+        PLATFORM_NAME,
+        [cached]
+      );
+      expect((platform as any).returnToDockAccessories.has(cached.UUID)).toBe(
+        false
+      );
+    }
+  );
+
+  it("preserves existing Matter endpoints when HomeKit actions are enabled", async () => {
+    const { api, matter, platform } = setupActionPlatform();
+    const scene = {
+      UUID: "scene",
+      displayName: "Scene",
+      context: { duid: "dev1", sceneId: 10 },
+    };
+    const wash = {
+      UUID: "wash",
+      displayName: "Wash",
+      context: { duid: "dev1", dockWash: true },
+    };
+    const vacuum = {
+      UUID: "m-dev1",
+      displayName: "Vacuum",
+      context: { duid: "dev1" },
+    };
+    for (const a of [scene, wash, vacuum])
+      platform.configureMatterAccessory(a as any);
+    await platform.configurePlugin();
+    expect(matter.unregisterPlatformAccessories).not.toHaveBeenCalled();
+    expect((platform as any).matterAccessories.has(scene.UUID)).toBe(true);
+    expect((platform as any).matterAccessories.has(wash.UUID)).toBe(true);
+    expect((platform as any).matterAccessories.has(vacuum.UUID)).toBe(true);
+    expect(api.unregisterPlatformAccessories).not.toHaveBeenCalled();
+  });
+
+  it("removes a disappeared robot's action only after successful discovery", async () => {
+    const { api, platform, roborockAPI } = setupActionPlatform();
+    const cached = cachedAction(api);
+    platform.configureAccessory(cached);
+    roborockAPI.getVacuumList = jest.fn(() => []);
+    roborockAPI.getVacuumDeviceData = jest.fn(() => undefined);
+    await platform.configurePlugin();
+    await platform.discoverDevices();
+    expect(api.unregisterPlatformAccessories).toHaveBeenCalledWith(
+      PLUGIN_NAME,
+      PLATFORM_NAME,
+      [cached]
+    );
+  });
+
+  it("disposes reset timers on shutdown", async () => {
+    jest.useFakeTimers();
+    try {
+      const { api, platform } = setupActionPlatform({
+        returnToDockDevices: "dev1",
+      });
+      await platform.configurePlugin();
+      await platform.discoverDevices();
+      const action = hapRegistered(api)[0];
+      const characteristic = action
+        .getService(actionHap.Service.Switch)
+        .getCharacteristic(actionHap.Characteristic.On);
+      await characteristic.handleSetRequest(true);
+      const shutdown = api.on.mock.calls.find(
+        (call) => call[0] === APIEvent.SHUTDOWN
+      )![1];
+      shutdown();
+      await jest.advanceTimersByTimeAsync(1000);
+      expect(characteristic.value).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});

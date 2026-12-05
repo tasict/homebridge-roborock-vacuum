@@ -66,6 +66,9 @@ function createApi() {
       if (method === "get_multi_maps_list") {
         return [{ map_info: MAPS }];
       }
+      if (method === "app_charge") {
+        return ["ok"];
+      }
       throw new Error(`unexpected ${method}`);
     }),
   };
@@ -126,7 +129,11 @@ describe("multi-floor maps", () => {
     );
     await expect(api.app_start(DUID)).rejects.toThrow(/switching floor maps/);
     await api.app_charge(DUID);
-    expect(api.vacuums[DUID].command).toHaveBeenCalledTimes(1);
+    expect(api.messageQueueHandler.sendRequest).toHaveBeenCalledWith(
+      DUID,
+      "app_charge",
+      []
+    );
   });
 
   it("checks the loaded map's rooms without loading it again", async () => {

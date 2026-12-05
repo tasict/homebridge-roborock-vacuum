@@ -2445,7 +2445,31 @@ class Roborock {
 
   async app_charge(duid) {
     this.sceneRunner.cancel(duid);
-    await this.startCommand(duid, "app_charge", null);
+    if (!this.isInited()) {
+      throw new Error(
+        "Cannot return to dock: the Roborock adapter is not initialized."
+      );
+    }
+    if (!this.vacuums[duid]) {
+      throw new Error(`Cannot return to dock: unknown device ${duid}.`);
+    }
+    // The generic command wrapper logs and swallows transport errors. Dock
+    // actions need the actual result so a controller is not told they worked
+    // while the command is still pending or has failed. Keep the existing
+    // local/cloud fallback (and Q10 encoding) in the shared request queue.
+    const result = await this.messageQueueHandler.sendRequest(
+      duid,
+      "app_charge",
+      []
+    );
+    if (
+      result !== "ok" &&
+      !(Array.isArray(result) && result.length === 1 && result[0] === "ok")
+    ) {
+      // Some transports map a device error to an absent result. Do not
+      // interpret that (or any unknown reply) as a successful dock command.
+      throw new Error("Return-to-dock command was not acknowledged.");
+    }
   }
 
   /**
