@@ -14,6 +14,9 @@ export interface RoborockPlatformConfig extends PlatformConfig {
   // Devices whose Roborock scenes are bridged as Matter buttons. Absent
   // (legacy config) means enabled for every Matter device.
   matterSceneDevices?: string | string[];
+  // Devices with a return-to-dock action switch on the existing HAP bridge.
+  // Absent or empty means disabled, independently of the vacuum protocol.
+  returnToDockDevices?: string | string[];
   currentRoomMqtt?: {
     enabled?: boolean;
     brokerUrl?: string;

@@ -30,6 +30,8 @@ let matterSupported = false;
 const matterSelected = new Set();
 // Devices whose Roborock scenes are bridged as Matter buttons.
 const matterSceneSelected = new Set();
+// Devices with an optional HomeKit return-to-dock action switch (off by default).
+const returnToDockSelected = new Set();
 // Per-device Matter pairing info (duid -> entry), fetched lazily.
 let matterPairings = null;
 let matterBridgePairing = null;
@@ -192,6 +194,10 @@ async function loadConfig() {
       matterSceneSelected.add(id)
     );
   }
+  returnToDockSelected.clear();
+  parseDeviceIds(config.returnToDockDevices).forEach((id) =>
+    returnToDockSelected.add(id)
+  );
   elements.debugMode.checked = Boolean(config.debugMode);
 
   const roomMqtt = config.currentRoomMqtt || {};
@@ -247,6 +253,10 @@ function getMatterDevices() {
 
 function getMatterSceneDevices() {
   return [...matterSceneSelected].join(",");
+}
+
+function getReturnToDockDevices() {
+  return [...returnToDockSelected].join(",");
 }
 
 async function loadMatterStatus() {
@@ -422,6 +432,7 @@ function setDeviceProtocol(deviceId, protocol) {
 
   if (protocol === "skip") {
     skipped.add(deviceId);
+    returnToDockSelected.delete(deviceId);
   } else if (protocol === "matter") {
     matterSelected.add(deviceId);
     // Scene buttons default to enabled when a device is switched to Matter;
@@ -667,10 +678,37 @@ function renderDiscoveredDevices(devices) {
     sceneToggle.append(sceneCheckbox, " Bridge scene buttons over Matter");
     sceneToggle.style.display = current === "matter" ? "" : "none";
 
+    const returnToDockToggle = document.createElement("label");
+    returnToDockToggle.className = "scene-toggle";
+    const returnToDockCheckbox = document.createElement("input");
+    returnToDockCheckbox.type = "checkbox";
+    returnToDockCheckbox.checked = returnToDockSelected.has(device.duid);
+    returnToDockCheckbox.addEventListener("change", () => {
+      if (returnToDockCheckbox.checked) {
+        returnToDockSelected.add(device.duid);
+      } else {
+        returnToDockSelected.delete(device.duid);
+      }
+      saveCredentials();
+      showToast(
+        "warning",
+        "Return-to-dock action switch setting saved. Restart Homebridge to apply."
+      );
+    });
+    returnToDockToggle.append(
+      returnToDockCheckbox,
+      " Return-to-dock action switch"
+    );
+    returnToDockToggle.title =
+      "Uses the plugin's existing HomeKit bridge for either vacuum protocol. No separate Matter pairing needed.";
+    returnToDockToggle.style.display = current === "skip" ? "none" : "";
+
     select.addEventListener("change", () => {
       setDeviceProtocol(device.duid, select.value);
       sceneCheckbox.checked = matterSceneSelected.has(device.duid);
       sceneToggle.style.display = select.value === "matter" ? "" : "none";
+      returnToDockCheckbox.checked = returnToDockSelected.has(device.duid);
+      returnToDockToggle.style.display = select.value === "skip" ? "none" : "";
     });
 
     // Filled by renderDeviceErrors when the device reports an error.
@@ -678,7 +716,7 @@ function renderDiscoveredDevices(devices) {
     errorBox.className = "device-error";
     errorBox.hidden = true;
 
-    row.append(label, select, sceneToggle, errorBox);
+    row.append(label, select, sceneToggle, returnToDockToggle, errorBox);
     elements.discoveredDevices.appendChild(row);
   });
 
@@ -841,6 +879,7 @@ async function saveCredentials() {
     // Always written as a string (possibly empty): an absent key means the
     // legacy "scenes enabled for every Matter device" default.
     matterSceneDevices: getMatterSceneDevices(),
+    returnToDockDevices: getReturnToDockDevices(),
     debugMode,
   });
 }

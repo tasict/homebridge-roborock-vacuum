@@ -14,6 +14,10 @@ import RoborockVacuumAccessory from "./vacuum_accessory";
 import { RoborockVacuumMatterAccessory } from "./vacuum_matter_accessory";
 import { RoborockSceneMatterAccessory } from "./scene_matter_accessory";
 import { RoborockDockWashMatterAccessory } from "./dock_wash_matter_accessory";
+import {
+  RoborockReturnToDockAccessory,
+  ReturnToDockContext,
+} from "./return_to_dock_accessory";
 
 import RoborockPlatformLogger from "./logger";
 import { RoborockApi } from "./roborock_api";
@@ -131,6 +135,15 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
     string,
     RoborockDockWashMatterAccessory
   > = new Map();
+  // Action accessories use HAP regardless of the native vacuum protocol.
+  private readonly returnToDockAccessories = new Map<
+    string,
+    PlatformAccessory<ReturnToDockContext>
+  >();
+  private readonly returnToDockHandlers = new Map<
+    string,
+    RoborockReturnToDockAccessory
+  >();
 
   public readonly roborockAPI: RoborockApi;
   public readonly log: RoborockPlatformLogger;
@@ -142,6 +155,7 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
   // Devices whose scenes are bridged as Matter buttons. null means the
   // option is absent from the config (legacy) — enabled for every device.
   private readonly matterSceneDeviceIds: Set<string> | null;
+  private readonly returnToDockDeviceIds: Set<string>;
   // Device errors shown on the settings page, which can ask for them to be
   // resolved (see device_error_bridge.ts).
   private readonly errorBridge: DeviceErrorBridge;
@@ -173,6 +187,9 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
       this.platformConfig.matterSceneDevices === undefined
         ? null
         : new Set(parseDeviceIds(this.platformConfig.matterSceneDevices));
+    this.returnToDockDeviceIds = new Set(
+      parseDeviceIds(this.platformConfig.returnToDockDevices)
+    );
 
     // Initialise logging utility
     this.log = new RoborockPlatformLogger(
@@ -235,6 +252,9 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
       this.log.debug("Shutting down...");
 
       this.errorBridge.stop();
+      for (const returnToDock of this.returnToDockHandlers.values()) {
+        returnToDock.dispose();
+      }
 
       if (this.roborockAPI) {
         this.roborockAPI.stopService();
@@ -245,6 +265,7 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
   async configurePlugin() {
     await this.detectMatterSupport();
     this.reconcileHapCachedAccessories();
+    this.reconcileReturnToDockAccessories();
     await this.reconcileMatterCachedAccessories();
     this.removeDeferredCachedAccessories();
     await this.loginAndDiscoverDevices();
@@ -399,7 +420,32 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
    * It should be used to set up event handlers for characteristics and update respective values.
    */
   configureAccessory(restoredAccessory: PlatformAccessory) {
-    // This plugin stores the device id (duid) string directly in context.
+    // HAP action accessories must not enter the vacuum's string-context cache.
+    const context = restoredAccessory.context;
+    if (context?.returnToDock === true && typeof context.duid === "string") {
+      this.returnToDockAccessories.set(
+        restoredAccessory.UUID,
+        restoredAccessory as PlatformAccessory<ReturnToDockContext>
+      );
+      if (
+        this.returnToDockDeviceIds.has(context.duid) &&
+        !this.isSkippedDeviceId(context.duid)
+      ) {
+        // Restore handlers and clear an interrupted pulse even when login
+        // fails. Commands then report the API's initialization error honestly.
+        this.returnToDockHandlers.set(
+          context.duid,
+          new RoborockReturnToDockAccessory(
+            this.api,
+            this.homebridgeLogger,
+            restoredAccessory as PlatformAccessory<ReturnToDockContext>,
+            this.roborockAPI
+          )
+        );
+      }
+      return;
+    }
+    // Vacuum accessories store the device id (duid) string directly in context.
     const accessory = restoredAccessory as PlatformAccessory<String>;
     this.log.info(`Loading accessory '${accessory.displayName}' from cache.`);
 
@@ -632,6 +678,8 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
             return;
           }
 
+          self.discoverReturnToDockAccessory(device);
+
           if (self.isMatterFallbackDevice(duid)) {
             self.log.warn(
               `Device '${name}' (${duid}) is configured for Matter, but Matter ` +
@@ -737,6 +785,7 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
         );
         return;
       }
+      this.reconcileReturnToDockAccessories(true);
       for (const cachedAccessory of [...this.accessories]) {
         if (cachedAccessory.context) {
           const protocol = this.resolveProtocol(cachedAccessory.context);
@@ -1010,6 +1059,72 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
     const accessory = dockWash.toAccessory();
     this.matterAccessories.set(uuid, accessory);
     toRegister.push(accessory);
+  }
+
+  private discoverReturnToDockAccessory(device: any): void {
+    const duid = device.duid;
+    if (
+      !this.returnToDockDeviceIds.has(duid) ||
+      this.returnToDockHandlers.has(duid)
+    ) {
+      return;
+    }
+    const uuid = this.api.hap.uuid.generate(`roborock-return-to-dock:${duid}`);
+    const label = this.platformConfig.language?.startsWith("de")
+      ? "zur Station"
+      : this.roborockAPI.getTranslation?.("app_charge") || "Return to Dock";
+    const cached = this.returnToDockAccessories.get(uuid);
+    const accessory =
+      cached ||
+      new this.api.platformAccessory<ReturnToDockContext>(
+        `${device.name || duid} ${label}`,
+        uuid
+      );
+    accessory.context = { duid, returnToDock: true };
+    const handler = new RoborockReturnToDockAccessory(
+      this.api,
+      this.homebridgeLogger,
+      accessory,
+      this.roborockAPI
+    );
+    this.returnToDockAccessories.set(uuid, accessory);
+    this.returnToDockHandlers.set(duid, handler);
+    if (cached) {
+      this.api.updatePlatformAccessories([accessory]);
+    } else {
+      this.log.info(
+        `Adding HomeKit return-to-dock switch '${accessory.displayName}' (${uuid}).`
+      );
+      this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [
+        accessory,
+      ]);
+    }
+  }
+
+  private reconcileReturnToDockAccessories(removeMissing = false): void {
+    for (const [uuid, accessory] of this.returnToDockAccessories) {
+      const duid = accessory.context.duid;
+      const disabled =
+        !this.returnToDockDeviceIds.has(duid) || this.isSkippedDeviceId(duid);
+      const missing =
+        removeMissing &&
+        this.roborockAPI.getVacuumDeviceData(duid) === undefined;
+      if (!disabled && !missing) {
+        continue;
+      }
+      try {
+        this.api.unregisterPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [
+          accessory,
+        ]);
+        this.returnToDockHandlers.get(duid)?.dispose();
+        this.returnToDockHandlers.delete(duid);
+        this.returnToDockAccessories.delete(uuid);
+      } catch (error) {
+        this.log.error(
+          `Unable to remove return-to-dock switch '${accessory.displayName}': ${error}`
+        );
+      }
+    }
   }
 
   /**

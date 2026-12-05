@@ -500,6 +500,9 @@ describe("Roborock local scene execution", () => {
     api.messageQueueHandler.sendLocalRequest = jest
       .fn()
       .mockResolvedValue(["ok"]);
+    // Non-scene commands still await an acknowledgement, while scene steps
+    // use the separate sendLocalRequest stub below.
+    api.messageQueueHandler.sendRequest = jest.fn().mockResolvedValue(["ok"]);
     api.pollStatus = jest.fn(async (duid: string) => {
       const status = statuses.length > 1 ? statuses.shift() : statuses[0];
       api.recordLiveStatus(duid, status);
@@ -798,10 +801,10 @@ describe("Roborock local scene execution", () => {
     await api.app_charge("d1");
     await jest.advanceTimersByTimeAsync(120000);
 
-    expect(api.vacuums["d1"].command).toHaveBeenCalledWith(
+    expect(api.messageQueueHandler.sendRequest).toHaveBeenCalledWith(
       "d1",
       "app_charge",
-      null
+      []
     );
     expect(api.messageQueueHandler.sendLocalRequest).toHaveBeenCalledTimes(1);
     expect(api.pollStatus).toHaveBeenCalledTimes(0);

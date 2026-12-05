@@ -23,6 +23,7 @@ This plugin is inspired by and adapted from the [ioBroker.roborock](https://gith
 - **Battery, charging and status** — battery level, charging state, low-battery warning, and a fault/offline flag when the vacuum reports an error or loses its connection.
 - **Roborock scenes as switches** — every enabled scene from the Roborock app that uses the vacuum can be run from Apple Home. Each switch has the scene's name, and a name you give it in the Home app is kept.
 - **Dock mop-wash switch** on docks that wash the mop. See [Dock mop-wash switch](#dock-mop-wash-switch).
+- **Optional return-to-dock action switch** on the existing HomeKit bridge, usable in arrival automations with either HomeKit or Matter vacuums. See [Return-to-dock action switch](#return-to-dock-action-switch).
 - **Consumables** (HomeKit) — remaining life of the filter, main brush and side brush, with a change reminder at 5% or less.
 - **Clear errors from the settings page** — an error the vacuum or dock keeps reporting after you fixed the cause can be cleared without the Roborock app. See [Clearing device errors](#clearing-device-errors).
 - **Matter (Beta)** — publish a vacuum as a native Matter robot vacuum, with room cleaning and clean modes. See [Matter support (Beta)](#matter-support-beta).
@@ -73,18 +74,19 @@ When Homebridge restarts, each device is (re)published according to its selectio
 
 The settings page writes these keys to the `RoborockVacuumPlatform` block in `config.json`:
 
-| Key                  | Description                                                                                                                                                                                                |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `email`              | Roborock app account email. Required.                                                                                                                                                                      |
-| `password`           | Roborock account password, saved by **Password Login**. Not needed when you sign in with an email code.                                                                                                    |
-| `encryptedToken`     | Encrypted session data, managed by the settings page.                                                                                                                                                      |
-| `baseURL`            | Roborock API endpoint. Leave empty to auto-detect; otherwise `https://usiot.roborock.com` (US), `https://euiot.roborock.com` (EU), `https://cniot.roborock.com` (CN) or `https://api.roborock.com` (Asia). |
-| `language`           | Language of the names the plugin gives to switches and sensors it adds (`en`, `de`, `es`, `fr`, `it`, `nl`, `pl`, `pt`, `ru`, `uk`, `zh-cn`, `zh-tw`). Default `en`.                                       |
-| `skipDevices`        | Device IDs to leave out, as a list or a comma- or newline-separated string.                                                                                                                                |
-| `matterDevices`      | Device IDs to publish over Matter instead of HomeKit. Ignored without Homebridge 2 and Matter.                                                                                                             |
-| `matterSceneDevices` | Matter device IDs whose Roborock scenes become Matter buttons. When omitted, every Matter device gets them.                                                                                                |
-| `currentRoomMqtt`    | Optional current-room telemetry, see [Current Room → MQTT](#current-room--mqtt-optional-telemetry).                                                                                                        |
-| `debugMode`          | Write debug messages to the Homebridge log. Default `false`.                                                                                                                                               |
+| Key                   | Description                                                                                                                                                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `email`               | Roborock app account email. Required.                                                                                                                                                                                                       |
+| `password`            | Roborock account password, saved by **Password Login**. Not needed when you sign in with an email code.                                                                                                                                     |
+| `encryptedToken`      | Encrypted session data, managed by the settings page.                                                                                                                                                                                       |
+| `baseURL`             | Roborock API endpoint. Leave empty to auto-detect; otherwise `https://usiot.roborock.com` (US), `https://euiot.roborock.com` (EU), `https://cniot.roborock.com` (CN) or `https://api.roborock.com` (Asia).                                  |
+| `language`            | Language of the names the plugin gives to switches and sensors it adds (`en`, `de`, `es`, `fr`, `it`, `nl`, `pl`, `pt`, `ru`, `uk`, `zh-cn`, `zh-tw`). Default `en`.                                                                        |
+| `skipDevices`         | Device IDs to leave out, as a list or a comma- or newline-separated string.                                                                                                                                                                 |
+| `matterDevices`       | Device IDs to publish over Matter instead of HomeKit. Ignored without Homebridge 2 and Matter.                                                                                                                                              |
+| `matterSceneDevices`  | Matter device IDs whose Roborock scenes become Matter buttons. When omitted, every Matter device gets them.                                                                                                                                 |
+| `returnToDockDevices` | Device IDs that get a return-to-dock action switch on the existing HomeKit bridge. Disabled when omitted or empty; accepts a list or comma- or newline-separated string. See [Return-to-dock action switch](#return-to-dock-action-switch). |
+| `currentRoomMqtt`     | Optional current-room telemetry, see [Current Room → MQTT](#current-room--mqtt-optional-telemetry).                                                                                                                                         |
+| `debugMode`           | Write debug messages to the Homebridge log. Default `false`.                                                                                                                                                                                |
 
 ### Matter support (Beta)
 
@@ -222,6 +224,18 @@ A Q10 does not answer commands, so a command counts as done once it reaches
 the Roborock cloud; the robot's next status update shows whether it acted on
 it. The Q10 protocol support follows
 [python-roborock](https://github.com/Python-roborock/python-roborock).
+
+## Return-to-dock action switch
+
+For each vacuum that is not skipped, the plugin settings page offers a **Return-to-dock action switch** checkbox. It is **disabled by default** and works with both **HomeKit (HAP)** and **Matter (Beta)** vacuums. Enable it for the desired vacuum and restart Homebridge. In `config.json`, select the device IDs with `returnToDockDevices`.
+
+The switch appears on the plugin's **existing HomeKit/HAP bridge**. If that bridge is already paired in Apple Home, no additional pairing is needed, including no separate Matter pairing. The native Matter vacuum stays as it is. The switch works independently of Roborock scene buttons and can be enabled while those are disabled.
+
+Turning the switch **ON** sends the vacuum back to its dock. The switch resets to **OFF** after the command succeeds or fails, ready for the next use. **OFF** has no effect on the vacuum. Its switch state indicates an action request, not whether the vacuum is currently docked. The native Matter vacuum's **Idle** command continues to stop it where it is.
+
+The default German name is `<vacuum name> zur Station`. Other languages use the vacuum's name followed by the translated return-to-dock command, with **"Return to Dock"** as the fallback. You can rename the switch in your home app.
+
+For an Apple Home arrival automation, choose the desired arrival trigger, select this action switch and set it to **ON**. Each run requests a return to the dock; the automatic reset makes the switch ready for the next arrival.
 
 ## Dock mop-wash switch
 

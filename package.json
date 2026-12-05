@@ -57,7 +57,7 @@
     "postpublish": "npm run clean",
     "lint": "prettier --check .",
     "lint:fix": "prettier --write .",
-    "test": "jest"
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js"
   },
   "jest": {
     "testPathIgnorePatterns": [
