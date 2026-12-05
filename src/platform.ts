@@ -1063,17 +1063,24 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
 
   private discoverReturnToDockAccessory(device: any): void {
     const duid = device.duid;
-    if (
-      !this.returnToDockDeviceIds.has(duid) ||
-      this.returnToDockHandlers.has(duid)
-    ) {
+    if (!this.returnToDockDeviceIds.has(duid)) {
       return;
     }
     const uuid = this.api.hap.uuid.generate(`roborock-return-to-dock:${duid}`);
+    const cached = this.returnToDockAccessories.get(uuid);
+    // A switch restored from cache got its handler before login, when the
+    // robot's model was not known yet.
+    const restored = this.returnToDockHandlers.get(duid);
+    if (restored) {
+      restored.updateModel();
+      if (cached) {
+        this.api.updatePlatformAccessories([cached]);
+      }
+      return;
+    }
     const label = this.platformConfig.language?.startsWith("de")
       ? "zur Station"
       : this.roborockAPI.getTranslation?.("app_charge") || "Return to Dock";
-    const cached = this.returnToDockAccessories.get(uuid);
     const accessory =
       cached ||
       new this.api.platformAccessory<ReturnToDockContext>(
@@ -1087,6 +1094,7 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
       accessory,
       this.roborockAPI
     );
+    handler.updateModel();
     this.returnToDockAccessories.set(uuid, accessory);
     this.returnToDockHandlers.set(duid, handler);
     if (cached) {

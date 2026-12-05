@@ -28,14 +28,10 @@ export class RoborockReturnToDockAccessory {
     private readonly roborockAPI: RoborockApi
   ) {
     const { Service, Characteristic } = api.hap;
+    // The model is set by updateModel() once the Roborock account is loaded.
     accessory
       .getService(Service.AccessoryInformation)
       ?.setCharacteristic(Characteristic.Manufacturer, "Roborock")
-      .setCharacteristic(
-        Characteristic.Model,
-        roborockAPI.getProductAttribute?.(accessory.context.duid, "model") ||
-          "Vacuum"
-      )
       .setCharacteristic(
         Characteristic.SerialNumber,
         `${accessory.context.duid}-RTD`
@@ -84,6 +80,24 @@ export class RoborockReturnToDockAccessory {
         this.resetTimer.unref?.();
       }
     }
+  }
+
+  /**
+   * Show the robot's model. A switch restored from cache is set up before
+   * login, when the model is not known yet, so the platform calls this once
+   * the device list has loaded.
+   */
+  public updateModel(): void {
+    const { Service, Characteristic } = this.api.hap;
+    this.accessory
+      .getService(Service.AccessoryInformation)
+      ?.setCharacteristic(
+        Characteristic.Model,
+        this.roborockAPI.getProductAttribute?.(
+          this.accessory.context.duid,
+          "model"
+        ) || "Vacuum"
+      );
   }
 
   public reset(): void {

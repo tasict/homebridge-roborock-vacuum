@@ -329,6 +329,11 @@ function cachedAction(api: any, duid = "dev1") {
   );
   return a;
 }
+function actionModel(accessory: any) {
+  return accessory
+    .getService(actionHap.Service.AccessoryInformation)
+    .getCharacteristic(actionHap.Characteristic.Model).value;
+}
 function hapRegistered(api: any) {
   return api.registerPlatformAccessories.mock.calls.flatMap(
     (call: unknown[]) => call[2] as any[]
@@ -360,6 +365,10 @@ describe("RoborockPlatform optional HomeKit return-to-dock actions", () => {
     expect(
       actions.every((a: any) => a.getService(actionHap.Service.Switch))
     ).toBe(true);
+    expect(actions.map(actionModel)).toEqual([
+      "roborock.vacuum.a15",
+      "roborock.vacuum.a15",
+    ]);
     const matterItems = matter.registerPlatformAccessories.mock.calls.flatMap(
       (call: unknown[]) => call[2] as any[]
     );
@@ -393,6 +402,28 @@ describe("RoborockPlatform optional HomeKit return-to-dock actions", () => {
     await platform.discoverDevices();
     expect(api.unregisterPlatformAccessories).not.toHaveBeenCalled();
     expect(roborockAPI.app_charge).not.toHaveBeenCalled();
+  });
+
+  it("sets a restored action's model once the devices are known, not while restoring it", async () => {
+    const { api, platform, roborockAPI } = setupActionPlatform({
+      returnToDockDevices: "dev1",
+    });
+    const cached = cachedAction(api);
+    cached
+      .getService(actionHap.Service.AccessoryInformation)
+      .setCharacteristic(actionHap.Characteristic.Model, "Vacuum");
+    platform.configureAccessory(cached);
+    // Before login the device list is empty, and a lookup only logs a warning.
+    expect(roborockAPI.getProductAttribute).not.toHaveBeenCalled();
+    expect(actionModel(cached)).toBe("Vacuum");
+    await platform.configurePlugin();
+    await platform.discoverDevices();
+    expect(roborockAPI.getProductAttribute).toHaveBeenCalledWith(
+      "dev1",
+      "model"
+    );
+    expect(actionModel(cached)).toBe("roborock.vacuum.a15");
+    expect(api.updatePlatformAccessories).toHaveBeenCalledWith([cached]);
   });
 
   it.each(["dev1", ""])(
