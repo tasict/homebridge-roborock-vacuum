@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.6.0
+
+- **New**: An optional return-to-dock switch for each vacuum, for Apple Home automations such as arriving home (#67). Apple Home does not offer a Matter vacuum's Go Home as an automation action, and setting the vacuum to Idle stops it where it is. Turn on **Return-to-dock action switch** for a vacuum on the settings page and restart Homebridge: a switch on the plugin's HomeKit bridge sends the vacuum to its dock when it is turned on, and turns off again a second later. It works for HomeKit and Matter vacuums and is off by default. When the plugin's HomeKit bridge is already in Apple Home, it needs no extra pairing. See "Return-to-dock action switch" in the README
+- **Change**: Sending a vacuum to its dock, with Go Home over Matter or by turning off its HomeKit tile, now waits for the vacuum to accept the command. Over Matter, Go Home now fails when the vacuum does not accept it, for example when it is offline, instead of reporting success as soon as the command was sent
+
+If the plugin is useful to you, please give it a star on [GitHub](https://github.com/tasict/homebridge-roborock-vacuum). Stars help other Homebridge users find it.
+
 ## 2.5.1
 
 - **New**: Node.js 26 is supported. npm no longer warns about an unsupported engine when the plugin is installed on it
