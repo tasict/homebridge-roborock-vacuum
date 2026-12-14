@@ -47,6 +47,10 @@
         "Over HomeKit the vacuum is a fan-style tile: turn it on to start cleaning, off to stop and return to the dock. Siri, scenes and automations work too."
       ],
       [
+        "Send it home when you arrive",
+        "Apple Home automations cannot send a Matter vacuum back to its dock. Turn on the optional return-to-dock switch for a vacuum, on HomeKit or Matter, and use it in automations such as arriving home."
+      ],
+      [
         "Battery, charging and errors",
         "Battery level, charging state and a low-battery warning. A vacuum that reports an error or goes offline is flagged, and an error that stays after you fixed its cause can be cleared from the plugin settings."
       ],
@@ -209,6 +213,10 @@
         "透過 HomeKit 時，掃地機器人會以風扇樣式的方塊出現：打開就開始打掃，關閉就停止並返回充電座。Siri、場景和自動化也都能用。"
       ],
       [
+        "回家時讓它回充",
+        "「家庭」App 的自動化沒辦法讓 Matter 掃地機器人回到充電座。為掃地機器人開啟選用的回充開關（HomeKit 或 Matter 都可以），就能放進「有人到家時」這類自動化。"
+      ],
+      [
         "電量、充電與錯誤",
         "電量、充電狀態和低電量警告。掃地機器人回報錯誤或離線時會被標示出來；排除原因後仍未消失的錯誤，可以在外掛設定頁清除。"
       ],
@@ -360,6 +368,10 @@
       [
         "開始・停止・ドックへ戻す",
         "HomeKit では扇風機タイプのタイルとして表示されます。オンで掃除を開始し、オフで停止してドックに戻ります。Siri、シーン、オートメーションにも対応します。"
+      ],
+      [
+        "帰宅したらドックへ",
+        "「ホーム」App のオートメーションでは、Matter の掃除機をドックに戻せません。掃除機ごとに任意のドック帰還スイッチをオンにすると（HomeKit でも Matter でも）、「家に到着したとき」などのオートメーションで使えます。"
       ],
       [
         "バッテリー・充電・エラー",
