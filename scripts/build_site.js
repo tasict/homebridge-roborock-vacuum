@@ -261,6 +261,19 @@ ${dir ? "" : REDIRECT}</head>
     </div>
   </section>
 
+  <section class="band" aria-labelledby="h-map">
+    <div class="intro">
+      <h2 id="h-map">${e(t.map_h2)}</h2>
+      <p>${e(t.map_p)}</p>
+      <p>${e(t.map_p2)}</p>
+    </div>
+    <ul class="feats">${pairs(t.map_shows)}</ul>
+    <div class="aside">
+      <h3>${e(t.map_q10_h3)}</h3>
+      <p>${e(t.map_q10_p)} <a href="${REPO}/issues">${e(t.map_q10_link)}</a></p>
+    </div>
+  </section>
+
   <section class="band" aria-labelledby="h-dev">
     <div class="intro">
       <h2 id="h-dev">${e(t.dev_h2)}</h2>

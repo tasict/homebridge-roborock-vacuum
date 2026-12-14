@@ -67,6 +67,26 @@
         "Optionally publishes the room being cleaned to your MQTT broker, so lights or other automations can follow the vacuum."
       ]
     ],
+    "map_h2": "Each vacuum's map, in the plugin settings",
+    "map_p": "Press Open map next to a vacuum on the plugin settings page to see its floor plan, with the rooms named as in the Roborock app, where the vacuum is and which way it faces, and the path of the running or last clean. Above the map are its state, the room it is cleaning, battery, suction and mop water level.",
+    "map_p2": "The map comes through the Roborock cloud, and only while the page is open, so it does not slow down control from Apple Home. It is not kept after you close the page and never goes into the log. Wet-dry vacuums have no map view yet.",
+    "map_shows": [
+      [
+        "Rooms and dock",
+        "Each room in its own color with its name, the dock, and the vacuum pointing the way it drives."
+      ],
+      [
+        "Cleaning path",
+        "Where the vacuum has been in the running or last clean, and the rooms it is cleaning now."
+      ],
+      [
+        "Zones and walls",
+        "No-go and no-mop zones and invisible walls. Zoom in, move around and hide any layer."
+      ]
+    ],
+    "map_q10_h3": "Q10 series maps are in beta",
+    "map_q10_p": "The plugin reads Q10 maps without having been checked against a real Q10 yet. If you have one, please compare its map with the Roborock app.",
+    "map_q10_link": "Report what you see",
     "matter_h2": "Matter, for real vacuum controls",
     "beta": "Beta",
     "matter_p": "Choose Matter for a vacuum and Apple Home shows it as a robot vacuum instead of a fan: pick the rooms to clean, switch between vacuum, mop or both, and send it back to the dock. It works with Google Home, Alexa and SmartThings as well.",
@@ -209,6 +229,20 @@
         "可選擇把正在打掃的房間發佈到你的 MQTT broker，讓燈光或其他自動化跟著掃地機器人走。"
       ]
     ],
+    "map_h2": "掃地機器人的地圖，就在設定頁",
+    "map_p": "在外掛設定頁按下掃地機器人旁的 Open map，就能看到它的平面圖：房間名稱和 Roborock App 一致，還有掃地機器人的位置和朝向，以及正在進行或上一次清掃的路線。地圖上方是它的狀態、正在清掃的房間、電量、吸力和拖地水量。",
+    "map_p2": "地圖透過 Roborock 雲端取得，而且只在頁面開著時讀取，不會拖慢「家庭」App 的控制。關掉頁面後不會留存，也不會寫進 log。洗地機目前還沒有地圖。",
+    "map_shows": [
+      [
+        "房間與充電座",
+        "每個房間以不同顏色標示並附上名稱，還有充電座，以及朝著行進方向的掃地機器人。"
+      ],
+      ["清掃路線", "正在進行或上一次清掃走過的路線，以及這次正在清掃的房間。"],
+      ["禁區與虛擬牆", "禁區、禁拖區和虛擬牆。可以放大、拖曳，每一層都能隱藏。"]
+    ],
+    "map_q10_h3": "Q10 系列的地圖是 Beta 版",
+    "map_q10_p": "外掛讀取 Q10 地圖的方式還沒在實機上驗證過。如果你有 Q10，請和 Roborock App 裡的地圖對照看看。",
+    "map_q10_link": "回報對照結果",
     "matter_h2": "Matter：真正的掃地機器人控制",
     "beta": "Beta",
     "matter_p": "為掃地機器人選擇 Matter，Apple「家庭」就會把它顯示成掃地機器人而不是風扇：可以選擇要打掃的房間、切換吸塵、拖地或兩者並行，還能送它回充電座。Google Home、Alexa 和 SmartThings 也能使用。",
@@ -348,6 +382,26 @@
         "掃除中の部屋を MQTT ブローカーに送ることもでき、照明などのオートメーションを掃除機に合わせて動かせます。"
       ]
     ],
+    "map_h2": "掃除機ごとの地図を、プラグインの設定画面で",
+    "map_p": "プラグインの設定画面で掃除機の横にある Open map を押すと、間取り図が開きます。部屋の名前は Roborock App と同じで、掃除機の位置と向き、実行中または前回の掃除のルートも表示されます。地図の上には、状態、掃除中の部屋、バッテリー、吸引力、モップの水量が並びます。",
+    "map_p2": "地図は Roborock クラウドから、ページを開いている間だけ読み込むので、「ホーム」App からの操作が遅くなることはありません。ページを閉じると残らず、ログにも書き込まれません。ウェット＆ドライクリーナーには、まだ地図がありません。",
+    "map_shows": [
+      [
+        "部屋とドック",
+        "部屋ごとに色分けして名前を表示し、ドックと、進む方向を向いた掃除機も表示します。"
+      ],
+      [
+        "掃除のルート",
+        "実行中または前回の掃除で通ったルートと、いま掃除している部屋。"
+      ],
+      [
+        "禁止エリアと壁",
+        "進入禁止エリア、モップ禁止エリア、バーチャルウォール。拡大や移動ができ、どのレイヤーも隠せます。"
+      ]
+    ],
+    "map_q10_h3": "Q10 シリーズの地図はベータ版です",
+    "map_q10_p": "Q10 の地図の読み取りは、まだ実機で確認できていません。Q10 をお持ちの方は、Roborock App の地図と見比べてみてください。",
+    "map_q10_link": "結果を報告する",
     "matter_h2": "Matter で本来の掃除機操作を",
     "beta": "ベータ",
     "matter_p": "掃除機に Matter を選ぶと、Apple「ホーム」では扇風機ではなくロボット掃除機として表示されます。掃除する部屋を選び、吸引・モップ・両方を切り替え、ドックに戻すこともできます。Google Home、Alexa、SmartThings でも使えます。",
