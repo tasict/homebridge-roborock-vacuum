@@ -84,6 +84,7 @@ async function fetchDevices({ baseURL, username, clientID, userData }) {
     duid: device.duid,
     name: device.name,
     model: modelOf(device.productId),
+    pv: device.pv,
     shared,
   });
 

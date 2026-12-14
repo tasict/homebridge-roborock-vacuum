@@ -1,6 +1,6 @@
-<link rel="stylesheet" href="styles.css?v=2.2.8" />
+<link rel="stylesheet" href="styles.css?v=2.7.0" />
 
-<main class="rr-container">
+<main class="rr-container" id="settings-view">
   <header>
     <h1>Roborock Vacuum</h1>
     <p class="subtitle">
@@ -238,6 +238,10 @@
   </footer>
 </main>
 
+<!-- Filled by map.js when a robot's map is opened. -->
+<main class="rr-container rr-map-view hidden" id="map-view"></main>
+
 <div id="toast-container" class="rr-toast-container"></div>
 
-<script src="index.js?v=2.2.8"></script>
+<script src="map.js?v=2.7.0"></script>
+<script src="index.js?v=2.7.0"></script>

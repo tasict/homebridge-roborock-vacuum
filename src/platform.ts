@@ -25,6 +25,7 @@ import { RoborockPlatformConfig } from "./types";
 import { PLATFORM_NAME, PLUGIN_NAME } from "./settings";
 import { decryptSession } from "./crypto";
 import { DeviceErrorBridge, DeviceErrorEntry } from "./device_error_bridge";
+import { MapService } from "./map/map_service";
 import {
   DeviceProtocol,
   isMatterFallback,
@@ -159,6 +160,8 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
   // Device errors shown on the settings page, which can ask for them to be
   // resolved (see device_error_bridge.ts).
   private readonly errorBridge: DeviceErrorBridge;
+  // Maps for the settings page's map view (see map/map_service.ts).
+  private readonly mapService: MapService;
 
   /**
    * This constructor is where you should parse the user config
@@ -230,6 +233,16 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
       this.log
     );
 
+    this.mapService = new MapService(
+      storagePath,
+      this.roborockAPI,
+      (duid) =>
+        this.roborockAPI.isInited() &&
+        !this.isSkippedDeviceId(duid) &&
+        this.roborockAPI.getVacuumList().some((device) => device.duid === duid),
+      this.log
+    );
+
     /**
      * When this event is fired it means Homebridge has restored all cached accessories from disk.
      * Dynamic Platform plugins should only register new accessories after this event was fired,
@@ -252,6 +265,7 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
       this.log.debug("Shutting down...");
 
       this.errorBridge.stop();
+      this.mapService.stop();
       for (const returnToDock of this.returnToDockHandlers.values()) {
         returnToDock.dispose();
       }
@@ -404,6 +418,7 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
         self.discoverDevices();
         self.publishDeviceErrors();
         self.errorBridge.start();
+        self.mapService.start();
       })
     ).catch((error) => {
       self.log.error(

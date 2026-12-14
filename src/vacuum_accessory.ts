@@ -1,5 +1,6 @@
 import { Service, PlatformAccessory, CharacteristicValue } from "homebridge";
 import RoborockPlatform from "./platform";
+import { stateName } from "./roborock_states";
 
 const { forLog } = require("../roborockLib/lib/redact");
 
@@ -682,57 +683,7 @@ export default class RoborockVacuumAccessory {
   }
 
   state_code_to_state(code: number): string {
-    const RoborockStateCodes = {
-      0: "Unknown",
-      1: "Initiating",
-      2: "Sleeping",
-      3: "Idle",
-      4: "Remote Control",
-      5: "Cleaning",
-      6: "Returning Dock",
-      7: "Manual Mode",
-      8: "Charging",
-      9: "Charging Error",
-      10: "Paused",
-      11: "Spot Cleaning",
-      12: "In Error",
-      13: "Shutting Down",
-      14: "Updating",
-      15: "Docking",
-      16: "Go To",
-      17: "Zone Clean",
-      18: "Room Clean",
-      22: "Empying dust container",
-      23: "Washing the mop",
-      25: "Washing the mop",
-      26: "Going to wash the mop",
-      28: "In call",
-      29: "Mapping",
-      30: "Egg attack",
-      32: "Patrol",
-      33: "Attaching the mop",
-      34: "Detaching the mop",
-      37: "Dancing",
-      38: "Sorting items",
-      39: "Picking up by remote control",
-      41: "Retracting the arm",
-      100: "Fully Charged",
-      101: "Device offline",
-      103: "Locked",
-      202: "Air drying stopping",
-      6301: "Mopping",
-      6302: "Cleaning and mopping (vacuum phase)",
-      6303: "Cleaning and mopping (mop phase)",
-      6304: "Segment mopping",
-      6305: "Segment cleaning and mopping (vacuum phase)",
-      6306: "Segment cleaning and mopping (mop phase)",
-      6307: "Zoned mopping",
-      6308: "Zoned cleaning and mopping (vacuum phase)",
-      6309: "Zoned cleaning and mopping (mop phase)",
-      6310: "Washing the duster at dock",
-    };
-
-    return RoborockStateCodes[code] || "Unknown";
+    return stateName(code) ?? "Unknown";
   }
 
   isCleaning(): boolean {

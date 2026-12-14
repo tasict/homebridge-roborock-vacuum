@@ -26,6 +26,7 @@ This plugin is inspired by and adapted from the [ioBroker.roborock](https://gith
 - **Optional return-to-dock action switch** on the existing HomeKit bridge, usable in arrival automations with either HomeKit or Matter vacuums. See [Return-to-dock action switch](#return-to-dock-action-switch).
 - **Consumables** (HomeKit) — remaining life of the filter, main brush and side brush, with a change reminder at 5% or less.
 - **Clear errors from the settings page** — an error the vacuum or dock keeps reporting after you fixed the cause can be cleared without the Roborock app. See [Clearing device errors](#clearing-device-errors).
+- **Map view** — each vacuum's map, its cleaning path and its status, on the settings page. See [Map view](#map-view).
 - **Matter (Beta)** — publish a vacuum as a native Matter robot vacuum, with room cleaning and clean modes. See [Matter support (Beta)](#matter-support-beta).
 - **Local first, works through cloud outages** — commands, status, consumables and scenes go over the LAN, with the cloud as the fallback, and the plugin starts in local-only mode when the Roborock cloud is unreachable. See [Cloud outages and local-only mode](#cloud-outages-and-local-only-mode).
 - **Current room → MQTT** (optional) — publish the room being cleaned to your MQTT broker. See [Current Room → MQTT](#current-room--mqtt-optional-telemetry).
@@ -220,6 +221,9 @@ the dock mop-wash switch, multi-floor maps, the room currently being cleaned
 and the Current Room → MQTT telemetry. A command the Q10 has no equivalent for
 is not sent, and the log says so.
 
+The settings page's map view draws Q10 maps as a beta; see
+[Q10 maps (Beta)](#q10-maps-beta).
+
 A Q10 does not answer commands, so a command counts as done once it reaches
 the Roborock cloud; the robot's next status update shows whether it acted on
 it. The Q10 protocol support follows
@@ -255,6 +259,37 @@ Some errors stay on the vacuum until they are marked as resolved in the Roborock
 When a vacuum reports an error, the plugin's settings page shows it next to the vacuum in the device list, with the error code and a short description. Press **Clear error** to resolve it, like tapping **Resolved** in the Roborock app. A dock error is cleared first; press the button again if the vacuum then still reports an error of its own.
 
 The settings page asks the running plugin to send the command, so Homebridge must be running. Fix the cause before clearing the error; an error whose cause is still there comes back.
+
+## Map view
+
+Each vacuum in the settings page's device list has an **Open map** button. The map opens inside the settings window and shows:
+
+- the floor plan with its rooms, named as in the Roborock app, and the dock;
+- where the robot is and which way it faces, and the path of the running or last clean;
+- no-go zones, no-mop zones and invisible walls (each layer can be hidden);
+- the status: state, the room being cleaned, cleaned area and time, battery, suction and mop level.
+
+Zoom with the buttons, a double-click or a pinch, and drag to move around a zoomed map. Pick a room below the map to highlight it.
+
+The map is view only: start, pause and send the robot home from your home app. The settings page asks the running plugin for the map, so Homebridge must be running.
+
+The plugin reads the map only while the page is open: every 5 seconds while the robot cleans and every 30 seconds otherwise. Map requests do not count toward the plugin's connection checks, so an open map never makes HomeKit or Matter control worse. The map stays on your Homebridge server. It is kept in the Homebridge storage folder while the page is open, deleted when the page closes, and never written to the log.
+
+- Maps come through the Roborock cloud, even for robots the plugin otherwise controls over your network. While the cloud is unreachable, the page shows the last map it read and says so.
+- Only the floor the robot is on is shown. While the plugin briefly loads another floor to read its rooms (see [Multi-floor maps](#multi-floor-maps)), the map pauses.
+- Robots that speak another protocol (wet-dry vacuums, the Q7 series) have no map view yet.
+
+### Q10 maps (Beta)
+
+Q10 robots (`roborock.vacuum.ss07`) send their maps in a format of their own. The plugin reads it as [python-roborock](https://github.com/Python-roborock/python-roborock) documents it, but it has not been checked against a real Q10 yet, so the map view marks Q10 maps as **Beta**. Cleaned area and time are not shown for Q10 robots, because their units are not known yet.
+
+**If you have a Q10, please help test the map.** Open its map next to the same map in the Roborock app and check:
+
+- Are the rooms, their names and the dock where the app shows them?
+- While it cleans, does the path follow the robot, and does the robot point the right way?
+- Do no-go zones, no-mop zones, invisible walls and areas removed with the app's Erase tool match the app?
+
+Please report what you see in a [GitHub issue](https://github.com/tasict/homebridge-roborock-vacuum/issues), with a screenshot of the map view and one from the Roborock app if you can. Whatever the map shows, the Q10's status and room cleaning in Apple Home are not affected.
 
 ## Current Room → MQTT (optional telemetry)
 

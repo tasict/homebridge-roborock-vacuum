@@ -17,6 +17,7 @@ import {
   ROBOROCK_DOCK_ERROR_LABELS,
   ROBOROCK_ERROR_LABELS,
 } from "../error_codes";
+import { closeMap, mapState } from "../map/map_ui";
 
 const roborockAuth = require("../../roborockLib/lib/roborockAuth");
 const roborockHome = require("../../roborockLib/lib/roborockHome");
@@ -111,6 +112,18 @@ class RoborockUiServer {
     this.homebridgePluginUiServer.onRequest(
       "/devices/resolve-error",
       this.resolveDeviceError.bind(this)
+    );
+    this.homebridgePluginUiServer.onRequest(
+      "/map/state",
+      async (payload: { duid?: unknown; revision?: unknown }) =>
+        this.withErrorLabel(
+          mapState(this.getStoragePath(), payload?.duid, payload?.revision)
+        )
+    );
+    this.homebridgePluginUiServer.onRequest(
+      "/map/close",
+      async (payload: { duid?: unknown }) =>
+        closeMap(this.getStoragePath(), payload?.duid)
     );
     this.homebridgePluginUiServer.onRequest(
       "/matter/status",
@@ -562,6 +575,18 @@ class RoborockUiServer {
           : null,
       }));
     return { ok: true, devices, updatedAt: file.updatedAt };
+  }
+
+  /** The map view's status, with the robot's error spelled out. */
+  private withErrorLabel(answer: ReturnType<typeof mapState>) {
+    if (!answer.ok || !answer.live) {
+      return answer;
+    }
+    const code = answer.live.status.errorCode;
+    return {
+      ...answer,
+      errorLabel: code ? ROBOROCK_ERROR_LABELS[code] || `Error ${code}` : null,
+    };
   }
 
   /**

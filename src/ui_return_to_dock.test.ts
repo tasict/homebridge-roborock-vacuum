@@ -110,7 +110,13 @@ function regionSelect(): Element {
   return select;
 }
 
-async function openSettings(savedConfig: Record<string, unknown> = {}) {
+async function openSettings(
+  savedConfig: Record<string, unknown> = {},
+  devices: Record<string, unknown>[] = [
+    { duid: "robot-a", name: "Robot A" },
+    { duid: "robot-b", name: "Robot B" },
+  ]
+) {
   let configs = [
     {
       platform: "RoborockVacuumPlatform",
@@ -150,18 +156,16 @@ async function openSettings(savedConfig: Record<string, unknown> = {}) {
     setTimeout: () => 0,
   });
   runInContext(
+    readFileSync(join(__dirname, "../homebridge-ui/public/map.js"), "utf8"),
+    context
+  );
+  runInContext(
     readFileSync(join(__dirname, "../homebridge-ui/public/index.js"), "utf8"),
     context
   );
   await runInContext("loadConfig();", context);
   await runInContext("loadMatterStatus();", context);
-  runInContext(
-    `renderDiscoveredDevices([
-    {duid: "robot-a", name: "Robot A"},
-    {duid: "robot-b", name: "Robot B"}
-  ]);`,
-    context
-  );
+  runInContext(`renderDiscoveredDevices(${JSON.stringify(devices)});`, context);
   await new Promise((resolve) => setImmediate(resolve));
 
   function controls(id = "robot-a") {
@@ -180,8 +184,16 @@ async function openSettings(savedConfig: Record<string, unknown> = {}) {
     };
   }
 
+  function mapEntry(id: string) {
+    return getElementById("discovered-devices")
+      .querySelectorAll(".device-row")
+      .find((element) => element.dataset.duid === id)!
+      .querySelector(".device-map")!;
+  }
+
   return {
     controls,
+    mapEntry,
     homebridge,
     element: getElementById,
     config: () => configs[0] as Record<string, unknown>,
@@ -291,5 +303,37 @@ describe("return-to-dock custom UI", () => {
     const ui = await openSettings({ skipDevices: "robot-a" });
     expect(ui.controls().label.style.display).toBe("none");
     expect(ui.controls("robot-b").label.style.display).toBe("");
+  });
+});
+
+describe("settings page map entry", () => {
+  const devices = [
+    { duid: "v1", name: "S8", model: "roborock.vacuum.a70", pv: "1.0" },
+    { duid: "q10", name: "Q10", model: "roborock.vacuum.ss07", pv: "B01" },
+    { duid: "dyad", name: "Dyad", model: "roborock.wetdryvac.a56", pv: "A01" },
+    { duid: "skipped", name: "Old", model: "roborock.vacuum.s5", pv: "1.0" },
+  ];
+
+  it("offers the map, marks the Q10 map as beta and says when there is none", async () => {
+    const ui = await openSettings({ skipDevices: "skipped" }, devices);
+    expect(ui.mapEntry("v1").querySelector("button")!.textContent).toBe(
+      "Open map"
+    );
+    expect(ui.mapEntry("v1").querySelector(".rr-beta")).toBeUndefined();
+    expect(ui.mapEntry("q10").querySelector(".rr-beta")!.textContent).toBe(
+      "Beta"
+    );
+    expect(ui.mapEntry("dyad").querySelector("button")).toBeUndefined();
+    expect(ui.mapEntry("dyad").textContent).toContain("No map view");
+  });
+
+  it("hides the map of a robot that is skipped", async () => {
+    const ui = await openSettings({ skipDevices: "skipped" }, devices);
+    expect(ui.mapEntry("skipped").style.display).toBe("none");
+
+    const { protocol } = ui.controls("v1");
+    protocol.value = "skip";
+    await protocol.change();
+    expect(ui.mapEntry("v1").style.display).toBe("none");
   });
 });

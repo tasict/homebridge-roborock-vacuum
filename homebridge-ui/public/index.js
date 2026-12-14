@@ -22,7 +22,12 @@ const elements = {
   verify2fa: document.getElementById("verify-2fa"),
   twoFactorSection: document.getElementById("two-factor-section"),
   toastContainer: document.getElementById("toast-container"),
+  settingsView: document.getElementById("settings-view"),
+  mapView: document.getElementById("map-view"),
 };
+
+// The devices last listed, for the map view's robot picker.
+let listedDevices = [];
 
 // Whether Homebridge Matter support is enabled (gates the Matter option).
 let matterSupported = false;
@@ -637,6 +642,10 @@ function renderDiscoveredDevices(devices) {
   }
 
   elements.discoveredDevices.textContent = "";
+  listedDevices = devices.map((device) => ({
+    ...device,
+    mapSupport: mapSupportOf(device),
+  }));
 
   devices.forEach((device) => {
     const row = document.createElement("div");
@@ -731,7 +740,19 @@ function renderDiscoveredDevices(devices) {
     errorBox.className = "device-error";
     errorBox.hidden = true;
 
-    row.append(label, select, sceneToggle, returnToDockToggle, errorBox);
+    const mapEntry = renderMapEntry(device, current);
+    select.addEventListener("change", () => {
+      mapEntry.style.display = select.value === "skip" ? "none" : "";
+    });
+
+    row.append(
+      label,
+      select,
+      sceneToggle,
+      returnToDockToggle,
+      mapEntry,
+      errorBox
+    );
     elements.discoveredDevices.appendChild(row);
   });
 
@@ -741,6 +762,66 @@ function renderDiscoveredDevices(devices) {
   renderDeviceErrors().catch(() => {
     // Best-effort; the device list stays usable without it.
   });
+}
+
+function mapSupportOf(device) {
+  return window.RoborockMap ? window.RoborockMap.mapSupport(device) : "none";
+}
+
+// "Open map" under a robot; skipped robots are not bridged and have none.
+function renderMapEntry(device, protocol) {
+  const entry = document.createElement("div");
+  entry.className = "device-map";
+  entry.style.display = protocol === "skip" ? "none" : "";
+  const support = mapSupportOf(device);
+  if (support === "none") {
+    entry.textContent = "No map view for this model yet.";
+    return entry;
+  }
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "btn btn-sm btn-outline-secondary";
+  button.textContent = "Open map";
+  button.addEventListener("click", () => openMap(device.duid));
+  entry.appendChild(button);
+  if (support === "q10") {
+    const beta = document.createElement("span");
+    beta.className = "rr-beta";
+    beta.textContent = "Beta";
+    beta.title =
+      "Q10 maps have not been checked on a real Q10 yet. Reports are welcome.";
+    entry.appendChild(beta);
+  }
+  return entry;
+}
+
+function openMap(duid) {
+  const device = listedDevices.find((entry) => entry.duid === duid);
+  if (!device || !window.RoborockMap) {
+    return;
+  }
+  elements.settingsView.classList.add("hidden");
+  elements.mapView.classList.remove("hidden");
+  window.scrollTo(0, 0);
+  window.RoborockMap.open(elements.mapView, {
+    device,
+    // Skipped robots are not bridged, so the plugin serves no map for them.
+    devices: listedDevices.filter(
+      (entry) => currentProtocol(entry.duid) !== "skip"
+    ),
+    request,
+    onClose: closeMap,
+  });
+}
+
+function closeMap() {
+  if (window.RoborockMap) {
+    window.RoborockMap.close();
+  }
+  elements.mapView.classList.add("hidden");
+  elements.mapView.textContent = "";
+  elements.settingsView.classList.remove("hidden");
 }
 
 /**
@@ -1071,6 +1152,12 @@ function adoptThemeAccent(attempt = 0) {
 
 function init() {
   adoptThemeAccent();
+  // Let the plugin stop reading a map when the settings window closes.
+  window.addEventListener("pagehide", () => {
+    if (window.RoborockMap) {
+      window.RoborockMap.close();
+    }
+  });
   renderSkipDevices([]);
   loadConfig().catch(() => {
     showToast("error", "Failed to load current config.");
