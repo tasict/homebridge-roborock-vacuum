@@ -289,8 +289,13 @@ describe("Roborock.isCleaning", () => {
     ]) {
       expect(api.isCleaning(state)).toBe(true);
     }
+    // Robotic-arm work during a run and remote-controlled pick-up.
+    expect(api.isCleaning(38)).toBe(true);
+    expect(api.isCleaning(39)).toBe(true);
+    expect(api.isCleaning(41)).toBe(true);
     // Non-cleaning newcomers stay off.
     expect(api.isCleaning(32)).toBe(false); // patrol
+    expect(api.isCleaning(37)).toBe(false); // dancing
     expect(api.isCleaning(101)).toBe(false); // device offline
     expect(api.isCleaning(103)).toBe(false); // locked
   });

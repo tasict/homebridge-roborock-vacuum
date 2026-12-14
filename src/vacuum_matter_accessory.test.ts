@@ -189,6 +189,10 @@ describe("RoborockVacuumMatterAccessory", () => {
       [12, 3], // Error → Error
       [23, 68], // Washing the mop → Cleaning mop
       [26, 1], // Going to wash the mop → Running
+      [37, 1], // Dancing → Running
+      [38, 1], // Sorting items → Running
+      [39, 1], // Picking up by remote control → Running
+      [41, 1], // Retracting the arm → Running
       [100, 66], // Fully charged → Docked
       [99, 0], // Unknown → Stopped
     ])("maps Roborock state %i to Matter state %i", (state, expected) => {

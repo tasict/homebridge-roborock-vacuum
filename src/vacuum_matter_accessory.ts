@@ -53,6 +53,10 @@ const ROBOROCK_STATE_TO_OPERATIONAL_STATE: Record<number, number> = {
   29: 1, // Mapping → Running
   33: 1, // Attaching the mop → Running (mid-run transition)
   34: 1, // Detaching the mop → Running (mid-run transition)
+  37: 1, // Dancing mode → Running (moving, not cleaning)
+  38: 1, // Sorting items with the arm → Running (mid-run, e.g. G30 Space)
+  39: 1, // Remote-controlled pick-up → Running (like Remote Control)
+  41: 1, // Retracting the arm → Running (mid-run transition)
   100: 66, // Fully Charged → Docked
   101: 0, // Device offline → Stopped
   103: 0, // Locked → Stopped

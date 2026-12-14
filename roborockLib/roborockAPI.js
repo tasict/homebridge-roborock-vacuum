@@ -1946,6 +1946,9 @@ class Roborock {
       case 26: // Going to wash the mop
       case 33: // Attaching the mop (mid-run, e.g. G20S Ultra)
       case 34: // Detaching the mop (mid-run, e.g. G20S Ultra)
+      case 38: // Sorting items with the arm (mid-run, e.g. G30 Space)
+      case 39: // Picking up by remote control (like Remote Control)
+      case 41: // Retracting the arm (mid-run, e.g. G30 Space)
       case 6301: // Mopping
       case 6302: // Clean+mop, vacuum phase
       case 6303: // Clean+mop, mop phase
