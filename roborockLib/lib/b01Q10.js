@@ -33,6 +33,9 @@ const DP = {
   SIDE_BRUSH_LIFE: 126,
   FILTER_LIFE: 127,
   CLEAN_MODE: 137,
+  // Base64 blobs of the no-go / no-mop zones and the virtual walls.
+  RESTRICTED_ZONE_UP: 55,
+  VIRTUAL_WALL_UP: 57,
   START_CLEAN: 201,
   START_BACK: 202,
   PAUSE: 204,
@@ -521,12 +524,92 @@ function roomName(rawName, id) {
     .join(" ");
 }
 
+// The rooms' names: firmware defaults made readable, and a repeated name
+// given the first numeric suffix no other room has ("Bedroom 2", or
+// "Bedroom 3" when a room is already called "Bedroom 2"), because Apple Home
+// needs distinct names.
+function nameRooms(records) {
+  const used = new Set(records.map((room) => room.name));
+  const given = new Set();
+  return records.map((record) => {
+    const { name } = record;
+    if (!given.has(name)) {
+      given.add(name);
+      return record;
+    }
+    let suffix = 2;
+    while (used.has(`${name} ${suffix}`)) {
+      suffix++;
+    }
+    const unique = `${name} ${suffix}`;
+    used.add(unique);
+    given.add(unique);
+    return { ...record, name: unique };
+  });
+}
+
+// Map-packet header fields past the dimensions (s16 BE unless noted): the
+// map origin x/y at 11/13 in 5 mm units, the resolution at 15 (u16, 5 means
+// 50 mm per cell), the dock's x/y at 17/19 in tenths of a cell of the grid
+// itself, and the dock's heading at 21. An origin of 0, 0 marks a keepalive
+// packet that carries none of this.
+const HEADER_ORIGIN_X_OFFSET = 11;
+const HEADER_ORIGIN_Y_OFFSET = 13;
+const HEADER_RESOLUTION_OFFSET = 15;
+const HEADER_CHARGER_X_OFFSET = 17;
+const HEADER_CHARGER_Y_OFFSET = 19;
+const HEADER_CHARGER_PHI_OFFSET = 21;
+// After the compressed grid: [count u8][vertices per polygon u8] and the
+// polygons of the app's Erase tool, as s16 BE (x, y) in 5 mm units.
+const MAX_ERASE_VERTICES = 16;
+
+function readEraseZones(tail) {
+  if (tail.length < 2) {
+    return [];
+  }
+  const count = tail[0];
+  const perZone = tail[1];
+  if (count === 0 || perZone < 1 || perZone > MAX_ERASE_VERTICES) {
+    return [];
+  }
+  const zones = [];
+  let offset = 2;
+  for (let index = 0; index < count; index++) {
+    const end = offset + perZone * 4;
+    if (end > tail.length) {
+      break;
+    }
+    const vertices = [];
+    for (let vertex = 0; vertex < perZone; vertex++) {
+      vertices.push([
+        tail.readInt16BE(offset + vertex * 4),
+        tail.readInt16BE(offset + vertex * 4 + 2),
+      ]);
+    }
+    zones.push(vertices);
+    offset = end;
+  }
+  return zones;
+}
+
 /**
- * The rooms of a current-map packet as { mapId, rooms: [{ id, name }] }, or
- * null for any other protocol 301 packet. Throws on a malformed map packet.
+ * Decode a map packet (marker 01 01 current map, 03 01 clean record, 04 01
+ * saved map) into { kind, mapId, width, height, grid, rooms, eraseZones,
+ * header }. grid holds one byte per cell, top row first: 243 outside the
+ * home, 240 floor not in a room, other values from 240 up walls, and
+ * room id * 4 for a room's floor. Returns null for any other packet; throws
+ * on a malformed map packet.
+ *
+ * The layout follows python-roborock's Q10 map parser
+ * (roborock/map/b01_q10_map_parser.py, Apache-2.0), which was checked
+ * against packets from real ss07 robots.
  */
-function parseMapRooms(payload) {
-  if (payload.length < 2 || payload[0] !== 1 || payload[1] !== 1) {
+function parseMapPacket(payload) {
+  if (
+    payload.length < 2 ||
+    payload[1] !== 1 ||
+    ![1, 3, 4].includes(payload[0])
+  ) {
     return null;
   }
   if (payload.length < MAP_BLOCK_OFFSET) {
@@ -535,9 +618,11 @@ function parseMapRooms(payload) {
 
   const mapId = payload.readUInt32BE(MAP_ID_OFFSET);
   const width = payload.readUInt16BE(MAP_WIDTH_OFFSET);
-  const height = payload.readUInt16BE(MAP_HEIGHT_OFFSET);
-  if (width === 0 || width * height > MAX_GRID_CELLS) {
-    throw new Error(`map packet has invalid dimensions ${width}x${height}`);
+  const headerHeight = payload.readUInt16BE(MAP_HEIGHT_OFFSET);
+  if (width === 0 || width * headerHeight > MAX_GRID_CELLS) {
+    throw new Error(
+      `map packet has invalid dimensions ${width}x${headerHeight}`
+    );
   }
   const blockLength = payload.readUInt16BE(MAP_BLOCK_LENGTH_OFFSET);
   const blockEnd = MAP_BLOCK_OFFSET + blockLength;
@@ -549,10 +634,12 @@ function parseMapRooms(payload) {
     payload.subarray(MAP_BLOCK_OFFSET, blockEnd),
     MAX_GRID_CELLS + 2 + MAX_ROOMS * ROOM_RECORD_LENGTH
   );
-  const section = findRoomSection(layout, width, height);
+  const section = findRoomSection(layout, width, headerHeight);
   if (!section) {
     throw new Error("map packet has no room records");
   }
+  const grid = layout.subarray(0, layout.length - section.length);
+  const height = grid.length / width;
 
   const records = [];
   for (let index = 0; index < section[1]; index++) {
@@ -571,29 +658,180 @@ function parseMapRooms(payload) {
         .toString("utf8"),
       id
     );
-    records.push({ id, name });
+    records.push({ id, name, pixelValue: (id * 4) & 0xff });
   }
 
-  // Apple Home needs distinct names: a repeated name gets the first numeric
-  // suffix no other room has ("Bedroom 2", or "Bedroom 3" when a room is
-  // already called "Bedroom 2").
-  const used = new Set(records.map((room) => room.name));
-  const given = new Set();
-  const rooms = records.map(({ id, name }) => {
-    if (!given.has(name)) {
-      given.add(name);
-      return { id, name };
+  return {
+    kind: payload[0],
+    mapId,
+    width,
+    height,
+    grid,
+    rooms: nameRooms(records),
+    eraseZones: readEraseZones(payload.subarray(blockEnd)),
+    header: {
+      originX: payload.readInt16BE(HEADER_ORIGIN_X_OFFSET),
+      originY: payload.readInt16BE(HEADER_ORIGIN_Y_OFFSET),
+      resolution: payload.readUInt16BE(HEADER_RESOLUTION_OFFSET),
+      chargerX: payload.readInt16BE(HEADER_CHARGER_X_OFFSET),
+      chargerY: payload.readInt16BE(HEADER_CHARGER_Y_OFFSET),
+      chargerPhi: payload.readInt16BE(HEADER_CHARGER_PHI_OFFSET),
+    },
+  };
+}
+
+/**
+ * The rooms of a current-map packet as { mapId, rooms: [{ id, name }] }, or
+ * null for any other protocol 301 packet. Throws on a malformed map packet.
+ */
+function parseMapRooms(payload) {
+  if (payload.length < 2 || payload[0] !== 1 || payload[1] !== 1) {
+    return null;
+  }
+  const map = parseMapPacket(payload);
+  return {
+    mapId: map.mapId,
+    rooms: map.rooms.map(({ id, name }) => ({ id, name })),
+  };
+}
+
+// Cleaning-path packet (marker 02 01): a session counter at 3, the point
+// count u16 BE at 8, the robot's heading s16 BE at 10 (degrees; 0 is +x,
+// 90 is +y), then that many s16 BE (x, y) points from 14, oldest first, in
+// 2.5 mm units relative to the dock. The robot sends the whole path of the
+// running clean each time; the last point is where it is now.
+const TRACE_HEADER_LENGTH = 14;
+const TRACE_SESSION_OFFSET = 3;
+const TRACE_COUNT_OFFSET = 8;
+const TRACE_HEADING_OFFSET = 10;
+// Some cleans start with a stray point near the origin; it is dropped when
+// its step to the next point is this many times the median step.
+const STRAY_POINT_STEP_RATIO = 20;
+
+function dropStrayLeadingPoint(points) {
+  if (points.length < 3) {
+    return points;
+  }
+  const steps = [];
+  for (let index = 1; index < points.length; index++) {
+    steps.push(
+      Math.hypot(
+        points[index][0] - points[index - 1][0],
+        points[index][1] - points[index - 1][1]
+      )
+    );
+  }
+  const rest = steps.slice(1).sort((a, b) => a - b);
+  const middle = rest.length >> 1;
+  const median =
+    rest.length % 2 ? rest[middle] : (rest[middle - 1] + rest[middle]) / 2;
+  return median > 0 && steps[0] > STRAY_POINT_STEP_RATIO * median
+    ? points.slice(1)
+    : points;
+}
+
+/**
+ * Decode a cleaning-path packet into { session, heading, points: [[x, y]] },
+ * or null for any other packet. Throws on a malformed path packet. Layout
+ * as in python-roborock's Q10 map parser (Apache-2.0).
+ */
+function parseTracePacket(payload) {
+  if (payload.length < 2 || payload[0] !== 2 || payload[1] !== 1) {
+    return null;
+  }
+  if (payload.length < TRACE_HEADER_LENGTH) {
+    throw new Error("path packet is shorter than its header");
+  }
+  const body = payload.subarray(TRACE_HEADER_LENGTH);
+  if (body.length % 4 !== 0) {
+    throw new Error("path packet points are not 4-byte pairs");
+  }
+  if (payload.readUInt16BE(TRACE_COUNT_OFFSET) !== body.length / 4) {
+    throw new Error("path packet point count does not match its length");
+  }
+  const points = [];
+  for (let offset = 0; offset < body.length; offset += 4) {
+    points.push([body.readInt16BE(offset), body.readInt16BE(offset + 2)]);
+  }
+  return {
+    session: payload[TRACE_SESSION_OFFSET],
+    heading: payload.readInt16BE(TRACE_HEADING_OFFSET),
+    points: dropStrayLeadingPoint(points),
+  };
+}
+
+function decodeBase64Blob(value) {
+  if (typeof value !== "string" || value === "") {
+    return Buffer.alloc(0);
+  }
+  return Buffer.from(value, "base64");
+}
+
+// dpRestrictedZoneUp (55): [version u8][count u8], then count records of the
+// same size, each [type u8][vertex count u8] and s16 BE (x, y) vertices in
+// 5 mm units, zero-padded. Type 2 is a no-mop zone, 3 a door threshold and
+// anything else a no-go zone.
+const ZONE_RECORD_SIZE = 38;
+
+/** The zones of a dpRestrictedZoneUp blob as [{ type, vertices }]. */
+function parseZoneBlob(value) {
+  const raw = decodeBase64Blob(value);
+  if (raw.length < 2 || raw[1] === 0) {
+    return [];
+  }
+  const count = raw[1];
+  const body = raw.subarray(2);
+  const size =
+    body.length % count === 0 ? body.length / count : ZONE_RECORD_SIZE;
+  if (size < 2) {
+    return [];
+  }
+  const zones = [];
+  for (let index = 0; index < count; index++) {
+    const record = body.subarray(index * size, (index + 1) * size);
+    if (record.length < 2) {
+      break;
     }
-    let suffix = 2;
-    while (used.has(`${name} ${suffix}`)) {
-      suffix++;
+    const vertexCount = record[1];
+    if (2 + vertexCount * 4 > record.length) {
+      continue;
     }
-    const unique = `${name} ${suffix}`;
-    used.add(unique);
-    given.add(unique);
-    return { id, name: unique };
-  });
-  return { mapId, rooms };
+    const vertices = [];
+    for (let vertex = 0; vertex < vertexCount; vertex++) {
+      vertices.push([
+        record.readInt16BE(2 + vertex * 4),
+        record.readInt16BE(4 + vertex * 4),
+      ]);
+    }
+    zones.push({ type: record[0], vertices });
+  }
+  return zones;
+}
+
+// dpVirtualWallUp (57): [count u8], then count 8-byte records of two s16 BE
+// (x, y) end points in 5 mm units.
+const WALL_RECORD_SIZE = 8;
+
+/** The virtual walls of a dpVirtualWallUp blob as [[x0, y0, x1, y1]]. */
+function parseVirtualWallBlob(value) {
+  const raw = decodeBase64Blob(value);
+  if (raw.length < 1) {
+    return [];
+  }
+  const walls = [];
+  for (let index = 0; index < raw[0]; index++) {
+    const offset = 1 + index * WALL_RECORD_SIZE;
+    if (offset + WALL_RECORD_SIZE > raw.length) {
+      break;
+    }
+    walls.push([
+      raw.readInt16BE(offset),
+      raw.readInt16BE(offset + 2),
+      raw.readInt16BE(offset + 4),
+      raw.readInt16BE(offset + 6),
+    ]);
+  }
+  return walls;
 }
 
 module.exports = {
@@ -606,5 +844,9 @@ module.exports = {
   toV1Status,
   describeFault,
   parseMapRooms,
+  parseMapPacket,
+  parseTracePacket,
+  parseZoneBlob,
+  parseVirtualWallBlob,
   lz4BlockDecompress,
 };
