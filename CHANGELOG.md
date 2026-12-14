@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7.0
+
+- **New**: A map view for each vacuum on the settings page. Press **Open map** next to a vacuum in the device list to see its floor plan with the rooms named as in the Roborock app, the dock, where the vacuum is and which way it faces, the path of the running or last clean, no-go and no-mop zones and invisible walls, with its state, the room it is cleaning, the cleaned area and time, battery, suction and mop level. The map can be zoomed and moved, each layer can be hidden and a room highlighted, and it follows the light and dark themes. The map is view only and needs Homebridge to be running; it comes through the Roborock cloud. The plugin reads it only while the page is open, every 5 seconds while the vacuum cleans and every 30 seconds otherwise, and these requests do not count toward the plugin's connection checks, so an open map does not affect control from Apple Home. The map is kept in the Homebridge storage folder only while the page is open and is never written to the log. Vacuums that speak another protocol, such as the wet-dry vacuums, have no map view yet. See "Map view" in the README
+- **New (Q10 series, Beta)**: Q10 robots (`roborock.vacuum.ss07`) get the map view too. Their maps come in a format of their own that the plugin has not yet checked against a real Q10, so the map is marked Beta, and the cleaned area and time are not shown. If you have a Q10, please compare its map with the Roborock app (rooms and their names, the dock, the cleaning path and the vacuum's heading, zones, invisible walls and areas removed with the Erase tool) and report what you see in a [GitHub issue](https://github.com/tasict/homebridge-roborock-vacuum/issues), with screenshots if you can. The map does not affect the Q10's status or room cleaning in Apple Home. See "Q10 maps (Beta)" in the README
+
+If the plugin is useful to you, please give it a star on [GitHub](https://github.com/tasict/homebridge-roborock-vacuum). Stars help other Homebridge users find it.
+
 ## 2.6.1
 
 - **Fix**: The robotic-arm states of the G30 Space (sorting items, picking up by remote control, retracting the arm) and the dancing mode of the G20S Ultra and G30 Space are recognized. Over Matter the vacuum showed as Stopped during them, and the HomeKit accessory logged an unknown state. They now show as Running, and arm work during a clean counts as cleaning
