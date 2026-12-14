@@ -1370,19 +1370,29 @@ class Roborock {
       }
     }
 
-    await this.executeSceneInCloud(sceneID.val);
+    await this.executeSceneInCloud(sceneID.val, scene && scene.name);
   }
 
-  async executeSceneInCloud(sceneId) {
+  async executeSceneInCloud(sceneId, name) {
+    const label = name ? `Scene "${name}"` : `Scene ${sceneId}`;
     if (!this.api) {
       this.log.warn(
-        `Scene ${sceneId} cannot run: it needs the Roborock cloud, which is not connected.`
+        `${label} cannot run: it needs the Roborock cloud, which is not connected.`
       );
       return;
     }
 
     try {
-      await this.api.post(`user/scene/${sceneId}/execute`);
+      const response = await this.api.post(`user/scene/${sceneId}/execute`);
+      // The API can refuse a scene in a successful HTTP answer, with success
+      // false and a code and message in the body; that refusal used to pass
+      // without a trace.
+      const body = response && response.data;
+      if (body && body.success === false) {
+        this.log.warn(
+          `${label} did not run: the Roborock cloud answered code ${body.code}: ${body.msg || "no message"}.`
+        );
+      }
     } catch (error) {
       if (!(await this.handleApiUnauthorized(error, "executeScene"))) {
         this.catchError(error.stack, "executeScene");

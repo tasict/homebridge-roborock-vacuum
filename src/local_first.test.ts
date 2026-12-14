@@ -543,6 +543,38 @@ describe("Roborock local scene execution", () => {
     expect(api.api.post).toHaveBeenCalledWith("user/scene/1/execute");
   });
 
+  it("logs a scene the cloud refuses to run", async () => {
+    const api = createSceneApi([
+      scene(1, [sceneItem("d1", "do_scenes_app_start", FULL_CLEAN)]),
+    ]);
+    api.localConnector.isConnected.mockReturnValue(false);
+    api.api.post.mockResolvedValue({
+      status: 200,
+      data: { success: false, code: 500, msg: "device offline", data: null },
+    });
+
+    await api.executeScene({ val: 1 });
+
+    expect(api.log.warn).toHaveBeenCalledWith(
+      'Scene "Scene 1" did not run: the Roborock cloud answered code 500: device offline.'
+    );
+  });
+
+  it("stays quiet when the cloud runs the scene", async () => {
+    const api = createSceneApi([
+      scene(1, [sceneItem("d1", "do_scenes_app_start", FULL_CLEAN)]),
+    ]);
+    api.localConnector.isConnected.mockReturnValue(false);
+    api.api.post.mockResolvedValue({
+      status: 200,
+      data: { success: true, code: 200, msg: "success", data: null },
+    });
+
+    await api.executeScene({ val: 1 });
+
+    expect(api.log.warn).not.toHaveBeenCalled();
+  });
+
   it("asks the cloud for a robot whose local connection does not answer", async () => {
     const api = createSceneApi([
       scene(1, [sceneItem("d1", "do_scenes_app_start", FULL_CLEAN)]),
