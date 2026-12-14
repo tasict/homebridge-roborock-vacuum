@@ -66,7 +66,7 @@ Configure the plugin from its settings page in the Homebridge UI:
 2. **Choose a protocol per vacuum.** Press **Load devices** to list the vacuums on your account and pick one for each:
    - **HomeKit (HAP)** — the default. The vacuum is bridged to Apple Home as a fan-style accessory, as in previous versions.
    - **Matter (Beta)** — the vacuum is published over Matter as a robotic vacuum cleaner, so it gets the native vacuum icon and controls in Apple Home (and works with Google Home, Alexa and SmartThings). This is an experimental feature — read the [Matter support (Beta)](#matter-support-beta) section below before enabling it.
-   - **Skip** — the vacuum is excluded entirely. You can also enter device IDs manually in the list below; manual entries are always skipped.
+   - **Skip** — the vacuum is excluded entirely. You can also add device IDs by hand under **Skipped device IDs**; they are always skipped.
 3. **Restart Homebridge.**
 
 When Homebridge restarts, each device is (re)published according to its selection. A device that was cached under a different protocol (or is now skipped) is removed from the old bridge first. **Changing a device's protocol re-creates the accessory**, so it loses its room and automation assignments in your home app and must be re-organized there.
@@ -112,7 +112,7 @@ Run-mode semantics follow the Matter spec: setting the run mode to **Idle stops*
 
 #### Setup steps
 
-1. **Enable Matter on the bridge.** If the plugin runs as a child bridge (the default when configured through the Homebridge UI), tick **"Enable Matter on this plugin's child bridge"** on the plugin settings page (writes `_bridge.matter` for you). If it runs on the main bridge, set `"matter": true` on the `bridge` block in `config.json`. Restart Homebridge to apply.
+1. **Enable Matter on the bridge.** If the plugin runs as a child bridge (the default when configured through the Homebridge UI), turn on **"Enable Matter on this plugin's child bridge"** under **Options** on the plugin settings page (writes `_bridge.matter` for you). If it runs on the main bridge, set `"matter": true` on the `bridge` block in `config.json`. Restart Homebridge to apply.
 2. **Select the protocol.** On the plugin settings page press **Load devices** and set the vacuum's dropdown to **Matter (Beta)**, then restart Homebridge. The per-device Matter option only appears when the relevant bridge has Matter enabled.
 3. **Pair the vacuum.** Reopen the settings page — a pairing panel with a QR code, the manual pairing code and the commissioning status appears under every Matter-selected device (each device is its own Matter node with its **own** pairing code). In Apple Home choose **Add Accessory** and scan the QR code. Expect the **"Uncertified Accessory"** warning (press _Add Anyway_) and a generic **"Matter Accessory"** name — when asked for a name, type the device name shown in the pairing panel.
 4. **Try it.** Start/stop from the accessory tile, pick rooms (iOS 18.4+) before starting for a room clean, and use the dock control to send it home.
@@ -231,7 +231,7 @@ it. The Q10 protocol support follows
 
 ## Return-to-dock action switch
 
-For each vacuum that is not skipped, the plugin settings page offers a **Return-to-dock action switch** checkbox. It is **disabled by default** and works with both **HomeKit (HAP)** and **Matter (Beta)** vacuums. Enable it for the desired vacuum and restart Homebridge. In `config.json`, select the device IDs with `returnToDockDevices`.
+For each vacuum that is not skipped, the plugin settings page offers a **Return-to-dock action switch** toggle in the vacuum's card. It is **disabled by default** and works with both **HomeKit (HAP)** and **Matter (Beta)** vacuums. Enable it for the desired vacuum and restart Homebridge. In `config.json`, select the device IDs with `returnToDockDevices`.
 
 The switch appears on the plugin's **existing HomeKit/HAP bridge**. If that bridge is already paired in Apple Home, no additional pairing is needed, including no separate Matter pairing. The native Matter vacuum stays as it is. The switch works independently of Roborock scene buttons and can be enabled while those are disabled.
 

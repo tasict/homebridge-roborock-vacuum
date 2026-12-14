@@ -24,9 +24,23 @@ const elements = {
   toastContainer: document.getElementById("toast-container"),
   settingsView: document.getElementById("settings-view"),
   mapView: document.getElementById("map-view"),
+  signIn: document.getElementById("sign-in"),
+  accountSummary: document.getElementById("account-summary"),
+  accountAvatar: document.getElementById("account-avatar"),
+  accountEmail: document.getElementById("account-email"),
+  accountRegion: document.getElementById("account-region"),
+  skipCount: document.getElementById("skip-count"),
 };
 
 // The devices last listed, for the map view's robot picker.
+// Inline icons, drawn with currentColor so they follow the host theme.
+const ICON_ROBOT =
+  '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12.5" r="8"/><path d="M5.2 6.6a9.6 9.6 0 0 1 13.6 0"/><circle cx="12" cy="9.2" r="2.2"/></svg>';
+const ICON_MAP =
+  '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2.5 5 7.5 3l5 2 5-2v12l-5 2-5-2-5 2z"/><path d="M7.5 3v12M12.5 5v12"/></svg>';
+const ICON_ALERT =
+  '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M10 2.8 18 16.6H2z" stroke-linejoin="round"/><path d="M10 8v3.6M10 14.2v.1"/></svg>';
+
 let listedDevices = [];
 
 // Whether Homebridge Matter support is enabled (gates the Matter option).
@@ -387,10 +401,15 @@ function renderSkipDevices(value) {
   const deviceIds = parseDeviceIds(value);
   if (deviceIds.length === 0) {
     addSkipDeviceRow("", false);
-    return;
+  } else {
+    deviceIds.forEach((deviceId) => addSkipDeviceRow(deviceId, false));
   }
+  updateSkipCount();
+}
 
-  deviceIds.forEach((deviceId) => addSkipDeviceRow(deviceId, false));
+function updateSkipCount() {
+  const count = getSkipDeviceSet().size;
+  elements.skipCount.textContent = count ? String(count) : "";
 }
 
 function addSkipDeviceRow(value = "", shouldFocus = true) {
@@ -403,19 +422,23 @@ function addSkipDeviceRow(value = "", shouldFocus = true) {
   input.placeholder = "Device ID";
   input.setAttribute("aria-label", "Skipped device ID");
   input.value = value;
-  input.addEventListener("change", saveCredentials);
+  input.addEventListener("change", () => {
+    updateSkipCount();
+    saveCredentials();
+  });
 
   const remove = document.createElement("button");
   remove.type = "button";
   remove.className = "icon-button remove";
   remove.title = "Remove skipped device";
   remove.setAttribute("aria-label", "Remove skipped device");
-  remove.textContent = "-";
+  remove.textContent = "\u2212";
   remove.addEventListener("click", () => {
     row.remove();
     if (getSkipDeviceInputs().length === 0) {
       addSkipDeviceRow();
     }
+    updateSkipCount();
     saveCredentials();
   });
 
@@ -518,7 +541,7 @@ async function renderPairingPanels() {
         "Pairing code not available yet. Restart Homebridge to publish " +
         "this device over Matter, then reopen this page.";
       panel.appendChild(hint);
-      row.after(panel);
+      row.appendChild(panel);
       return;
     }
 
@@ -560,7 +583,7 @@ async function renderPairingPanels() {
 
     info.append(codeLabel, code, status, nameHint);
     panel.append(qr, info);
-    row.after(panel);
+    row.appendChild(panel);
   });
 
   renderSceneBridgePanel();
@@ -586,7 +609,7 @@ function renderSceneBridgePanel() {
   }
 
   const panel = document.createElement("div");
-  panel.className = "pairing-panel";
+  panel.className = "pairing-panel rr-bridge-panel";
 
   const qr = document.createElement("div");
   qr.className = "pairing-qr";
@@ -627,10 +650,10 @@ function renderSceneBridgePanel() {
   elements.discoveredDevices.appendChild(panel);
 }
 
-function renderDevicesMessage(text) {
+function renderDevicesMessage(text, busy = false) {
   elements.discoveredDevices.textContent = "";
   const message = document.createElement("p");
-  message.className = "help";
+  message.className = busy ? "help rr-empty rr-busy" : "help rr-empty";
   message.textContent = text;
   elements.discoveredDevices.appendChild(message);
 }
@@ -648,18 +671,48 @@ function renderDiscoveredDevices(devices) {
   }));
 
   devices.forEach((device) => {
+    const current = currentProtocol(device.duid);
+
+    // One card per vacuum: its name and IDs, how it is published, then its
+    // options and map. The error and the Matter pairing code go inside it.
     const row = document.createElement("div");
     row.className = "device-row";
     row.dataset.duid = device.duid;
 
-    const label = document.createElement("span");
-    const model = device.model ? ` (${device.model})` : "";
-    const shared = device.shared ? " — shared" : "";
-    label.textContent = `${device.name || device.duid}${model} — ${device.duid}${shared}`;
+    const icon = document.createElement("span");
+    icon.className = "rr-device-icon";
+    icon.innerHTML = ICON_ROBOT;
 
+    const title = document.createElement("div");
+    title.className = "rr-device-title";
+    const name = document.createElement("strong");
+    name.className = "rr-device-name";
+    name.textContent = device.name || device.duid;
+    const meta = document.createElement("span");
+    meta.className = "rr-device-meta";
+    if (device.model) {
+      meta.append(device.model, " · ");
+    }
+    const id = document.createElement("span");
+    id.className = "rr-device-id";
+    id.title = "Device ID";
+    id.textContent = device.duid;
+    meta.append(id);
+    if (device.shared) {
+      const shared = document.createElement("span");
+      shared.className = "rr-tag";
+      shared.textContent = "Shared";
+      shared.title = "Shared with you from another Roborock account";
+      meta.append(shared);
+    }
+    title.append(name, meta);
+
+    const protocol = document.createElement("label");
+    protocol.className = "rr-protocol";
+    const protocolLabel = document.createElement("span");
+    protocolLabel.textContent = "Publish as";
     const select = document.createElement("select");
     select.className = "form-select form-select-sm";
-    const current = currentProtocol(device.duid);
     const options = [{ value: "hap", text: "HomeKit (HAP)" }];
     if (matterSupported || current === "matter") {
       options.push({
@@ -676,6 +729,7 @@ function renderDiscoveredDevices(devices) {
       select.appendChild(option);
     });
     select.value = current;
+    protocol.append(protocolLabel, select);
 
     // Per-device toggle for bridging the Roborock scenes as Matter buttons;
     // only meaningful (and visible) while the device is published over Matter.
@@ -683,6 +737,8 @@ function renderDiscoveredDevices(devices) {
     sceneToggle.className = "scene-toggle";
     const sceneCheckbox = document.createElement("input");
     sceneCheckbox.type = "checkbox";
+    sceneCheckbox.className = "rr-switch-input";
+    sceneCheckbox.setAttribute("role", "switch");
     sceneCheckbox.checked = matterSceneSelected.has(device.duid);
     sceneCheckbox.addEventListener("change", () => {
       if (sceneCheckbox.checked) {
@@ -706,6 +762,8 @@ function renderDiscoveredDevices(devices) {
     returnToDockToggle.className = "scene-toggle";
     const returnToDockCheckbox = document.createElement("input");
     returnToDockCheckbox.type = "checkbox";
+    returnToDockCheckbox.className = "rr-switch-input";
+    returnToDockCheckbox.setAttribute("role", "switch");
     returnToDockCheckbox.checked = returnToDockSelected.has(device.duid);
     returnToDockCheckbox.addEventListener("change", () => {
       if (returnToDockCheckbox.checked) {
@@ -724,16 +782,8 @@ function renderDiscoveredDevices(devices) {
       " Return-to-dock action switch"
     );
     returnToDockToggle.title =
-      "Uses the plugin's existing HomeKit bridge for either vacuum protocol. No separate Matter pairing needed.";
+      "A switch on the plugin's HomeKit bridge that sends this vacuum to its dock, for Apple Home automations. Works for HomeKit and Matter vacuums; no separate pairing needed.";
     returnToDockToggle.style.display = current === "skip" ? "none" : "";
-
-    select.addEventListener("change", () => {
-      setDeviceProtocol(device.duid, select.value);
-      sceneCheckbox.checked = matterSceneSelected.has(device.duid);
-      sceneToggle.style.display = select.value === "matter" ? "" : "none";
-      returnToDockCheckbox.checked = returnToDockSelected.has(device.duid);
-      returnToDockToggle.style.display = select.value === "skip" ? "none" : "";
-    });
 
     // Filled by renderDeviceErrors when the device reports an error.
     const errorBox = document.createElement("div");
@@ -741,18 +791,32 @@ function renderDiscoveredDevices(devices) {
     errorBox.hidden = true;
 
     const mapEntry = renderMapEntry(device, current);
+
+    const settings = document.createElement("div");
+    settings.className = "rr-device-options";
+    settings.append(sceneToggle, returnToDockToggle);
+    const foot = document.createElement("div");
+    foot.className = "rr-device-foot";
+    foot.append(settings, mapEntry);
+
+    // A skipped vacuum is not published: it keeps only its name and choice.
+    const showProtocol = (value) => {
+      row.classList.toggle("is-skipped", value === "skip");
+      foot.style.display = value === "skip" ? "none" : "";
+    };
+    showProtocol(current);
+
     select.addEventListener("change", () => {
+      setDeviceProtocol(device.duid, select.value);
+      sceneCheckbox.checked = matterSceneSelected.has(device.duid);
+      sceneToggle.style.display = select.value === "matter" ? "" : "none";
+      returnToDockCheckbox.checked = returnToDockSelected.has(device.duid);
+      returnToDockToggle.style.display = select.value === "skip" ? "none" : "";
       mapEntry.style.display = select.value === "skip" ? "none" : "";
+      showProtocol(select.value);
     });
 
-    row.append(
-      label,
-      select,
-      sceneToggle,
-      returnToDockToggle,
-      mapEntry,
-      errorBox
-    );
+    row.append(icon, title, protocol, errorBox, foot);
     elements.discoveredDevices.appendChild(row);
   });
 
@@ -768,21 +832,27 @@ function mapSupportOf(device) {
   return window.RoborockMap ? window.RoborockMap.mapSupport(device) : "none";
 }
 
-// "Open map" under a robot; skipped robots are not bridged and have none.
+// "Open map" in a robot's card; skipped robots are not bridged and have none.
 function renderMapEntry(device, protocol) {
   const entry = document.createElement("div");
   entry.className = "device-map";
   entry.style.display = protocol === "skip" ? "none" : "";
   const support = mapSupportOf(device);
   if (support === "none") {
-    entry.textContent = "No map view for this model yet.";
+    const none = document.createElement("span");
+    none.className = "rr-no-map";
+    none.textContent = "No map view for this model yet.";
+    entry.appendChild(none);
     return entry;
   }
 
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "btn btn-sm btn-outline-secondary";
-  button.textContent = "Open map";
+  button.className = "btn btn-sm btn-outline-secondary rr-icon-text";
+  const icon = document.createElement("span");
+  icon.className = "rr-icon";
+  icon.innerHTML = ICON_MAP;
+  button.append(icon, "Open map");
   button.addEventListener("click", () => openMap(device.duid));
   entry.appendChild(button);
   if (support === "q10") {
@@ -859,16 +929,20 @@ async function renderDeviceErrors() {
     if (device.errorCode) {
       lines.push(`Error ${device.errorCode}: ${device.errorLabel}`);
     }
+    const icon = document.createElement("span");
+    icon.className = "rr-icon";
+    icon.innerHTML = ICON_ALERT;
     const text = document.createElement("span");
-    text.className = "text-danger";
+    text.className = "rr-error-text";
     text.textContent = lines.join(" · ");
 
     const button = document.createElement("button");
+    button.type = "button";
     button.className = "btn btn-sm btn-outline-danger";
     button.textContent = "Clear error";
     button.addEventListener("click", () => resolveDeviceError(device, button));
 
-    box.append(text, button);
+    box.append(icon, text, button);
   });
 }
 
@@ -904,7 +978,7 @@ async function loadDevices(forceRefresh) {
   }
 
   elements.loadDevices.disabled = true;
-  renderDevicesMessage("Loading devices…");
+  renderDevicesMessage("Loading devices…", true);
   try {
     await loadMatterStatus();
     const result = await request("/devices/list", {
@@ -1077,7 +1151,27 @@ function normalizeBaseUrl(value) {
   return `https://${value.replace(/\/+$/, "")}`;
 }
 
+// Signed in, the account card shows who and where instead of the form.
+function renderAccountSummary() {
+  const email = getEmail();
+  elements.accountEmail.textContent = email;
+  elements.accountAvatar.textContent = (email[0] || "?").toUpperCase();
+  const select = elements.baseUrl;
+  const option =
+    select.options && select.selectedIndex >= 0
+      ? select.options[select.selectedIndex]
+      : null;
+  elements.accountRegion.textContent = select.value
+    ? `Region: ${option ? option.textContent.trim() : select.value}`
+    : "Region detected automatically";
+}
+
 function setLoggedInState(isLoggedIn) {
+  elements.signIn.classList.toggle("hidden", isLoggedIn);
+  elements.accountSummary.classList.toggle("hidden", !isLoggedIn);
+  if (isLoggedIn) {
+    renderAccountSummary();
+  }
   elements.logout.classList.toggle("hidden", !isLoggedIn);
   elements.login.classList.toggle("hidden", isLoggedIn);
   elements.passwordRow.classList.toggle("hidden", isLoggedIn);

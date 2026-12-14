@@ -306,6 +306,58 @@ describe("return-to-dock custom UI", () => {
   });
 });
 
+describe("settings page layout", () => {
+  it("shows who is signed in instead of the sign-in form", async () => {
+    const ui = await openSettings({
+      encryptedToken: "token",
+      baseURL: "https://euiot.roborock.com",
+    });
+    expect(ui.element("sign-in").classList.toggle).toHaveBeenCalledWith(
+      "hidden",
+      true
+    );
+    expect(ui.element("account-summary").classList.toggle).toHaveBeenCalledWith(
+      "hidden",
+      false
+    );
+    expect(ui.element("account-email").textContent).toBe(
+      "test@example.invalid"
+    );
+    expect(ui.element("account-avatar").textContent).toBe("T");
+    expect(ui.element("account-region").textContent).toBe(
+      "Region: https://euiot.roborock.com"
+    );
+  });
+
+  it("counts the skipped IDs and keeps the count with the list", async () => {
+    const ui = await openSettings({ skipDevices: "robot-a,manual-id" });
+    expect(ui.element("skip-count").textContent).toBe("2");
+    const { protocol } = ui.controls("robot-b");
+    protocol.value = "skip";
+    await protocol.change();
+    expect(ui.element("skip-count").textContent).toBe("3");
+    expect(ui.config().skipDevices).toBe("robot-a,manual-id,robot-b");
+  });
+
+  it("keeps a skipped vacuum's options out of its card", async () => {
+    const ui = await openSettings({ skipDevices: "robot-a" });
+    const card = (id: string) =>
+      ui
+        .element("discovered-devices")
+        .querySelectorAll(".device-row")
+        .find((row) => row.dataset.duid === id)!;
+    expect(
+      card("robot-a").querySelector(".rr-device-foot")!.style.display
+    ).toBe("none");
+    expect(
+      card("robot-b").querySelector(".rr-device-foot")!.style.display
+    ).toBe("");
+    expect(card("robot-a").querySelector(".rr-device-name")!.textContent).toBe(
+      "Robot A"
+    );
+  });
+});
+
 describe("settings page map entry", () => {
   const devices = [
     { duid: "v1", name: "S8", model: "roborock.vacuum.a70", pv: "1.0" },
