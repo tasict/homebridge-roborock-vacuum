@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.7.1
+
+- **Improvement (settings)**: The settings page is laid out in cards, so it is clear which control belongs to which vacuum. Each vacuum has a card with its name, model and device ID, its **Publish as** choice, its switches (the return-to-dock action switch and, for a Matter vacuum, the scene buttons) and **Open map**. The vacuum's error and its Matter pairing code appear inside its card, and a skipped vacuum is shown dimmed, without options
+- **Improvement (settings)**: Once signed in, the Account card shows the email and the region with **Sign out** (formerly Logout) instead of the sign-in form. Signed out, the password and the sign-in with a code sent by email are in the same card, instead of the code coming after the MQTT settings
+- **Improvement (settings)**: Skipped device IDs, including ones added by hand, have a section of their own with a count. Language, the child bridge's Matter setting and debug logging are under **Options**, and the checkboxes are drawn as switches. The page also fits a phone-width settings window. Saved settings are unchanged
+
+If the plugin is useful to you, please give it a star on [GitHub](https://github.com/tasict/homebridge-roborock-vacuum). Stars help other Homebridge users find it.
+
 ## 2.7.0
 
 - **New**: A map view for each vacuum on the settings page. Press **Open map** next to a vacuum in the device list to see its floor plan with the rooms named as in the Roborock app, the dock, where the vacuum is and which way it faces, the path of the running or last clean, no-go and no-mop zones and invisible walls, with its state, the room it is cleaning, the cleaned area and time, battery, suction and mop level. The map can be zoomed and moved, each layer can be hidden and a room highlighted, and it follows the light and dark themes. The map is view only and needs Homebridge to be running; it comes through the Roborock cloud. The plugin reads it only while the page is open, every 5 seconds while the vacuum cleans and every 30 seconds otherwise, and these requests do not count toward the plugin's connection checks, so an open map does not affect control from Apple Home. The map is kept in the Homebridge storage folder only while the page is open and is never written to the log. Vacuums that speak another protocol, such as the wet-dry vacuums, have no map view yet. See "Map view" in the README
