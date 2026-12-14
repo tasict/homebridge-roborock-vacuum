@@ -180,6 +180,11 @@ class Roborock {
     this.q10Dps = new Map();
     this.q10LastMessageAt = new Map();
     this.q10Notices = new Set();
+    // The latest map and cleaning-path packets each Q10 pushed, for the
+    // settings page's map view: { map, calibratedMap, trace, mapAt, traceAt }.
+    // calibratedMap is the latest map packet whose header placed the map
+    // (keepalive packets do not), so a path can still be drawn after one.
+    this.q10MapPackets = new Map();
 
     this.localDevices = {};
     this.remoteDevices = new Set();
@@ -3133,8 +3138,10 @@ class Roborock {
   // Ask a Q10 to push its full status and its current map (dpRequestDps): it
   // has no status read. A request that brings nothing back from the robot
   // within 10 s counts toward the stalled-cloud-session check, as a timed-out
-  // V1 cloud request does. Nothing is sent while the robot is offline.
-  async requestQ10Status(duid) {
+  // V1 cloud request does, unless countStall is false (the map view asks
+  // more often than the status poll and must not add to that check).
+  // Nothing is sent while the robot is offline.
+  async requestQ10Status(duid, { countStall = true } = {}) {
     const requestedAt = Date.now();
     try {
       await this.messageQueueHandler.sendQ10Write(
@@ -3154,6 +3161,9 @@ class Roborock {
       `${this.describeRobot(duid)} is a Q10-series robot. It is controlled over the Roborock cloud and has no status read, so the plugin asks it to push its status every ${this.updateInterval} s and follows what it pushes.`
     );
 
+    if (!countStall) {
+      return;
+    }
     const timer = this.setTimeout(() => {
       if ((this.q10LastMessageAt.get(duid) || 0) < requestedAt) {
         this.log.debug(
@@ -3223,10 +3233,12 @@ class Roborock {
   }
 
   // A Q10 map or cleaning-path packet (protocol 301). The current map carries
-  // the room list, which feeds the Matter rooms and room cleaning.
+  // the room list, which feeds the Matter rooms and room cleaning; both are
+  // kept for the settings page's map view.
   handleQ10MapPacket(duid, payload) {
     this.q10LastMessageAt.set(duid, Date.now());
     const marker = payload.subarray(0, 2).toString("hex");
+    this.keepQ10MapPacket(duid, marker, payload);
     let map;
     try {
       map = b01Q10.parseMapRooms(payload);
@@ -3262,6 +3274,68 @@ class Roborock {
     if (this.deviceNotify) {
       this.deviceNotify("CloudMessage", {}, duid);
     }
+  }
+
+  keepQ10MapPacket(duid, marker, payload) {
+    const packets = this.q10MapPackets.get(duid) || {
+      map: null,
+      calibratedMap: null,
+      trace: null,
+      mapAt: 0,
+      traceAt: 0,
+    };
+    if (marker === "0101") {
+      packets.map = Buffer.from(payload);
+      packets.mapAt = Date.now();
+      // Origin x/y (s16 BE at 11 and 13) of 0, 0 marks a keepalive.
+      if (
+        payload.length >= 15 &&
+        (payload.readInt16BE(11) !== 0 || payload.readInt16BE(13) !== 0)
+      ) {
+        packets.calibratedMap = packets.map;
+      }
+    } else if (marker === "0201") {
+      packets.trace = Buffer.from(payload);
+      packets.traceAt = Date.now();
+    } else {
+      return;
+    }
+    this.q10MapPackets.set(duid, packets);
+  }
+
+  /**
+   * What a Q10 pushed for its map: the latest map and path packets (null
+   * until pushed) and its no-go zone and virtual wall data points (base64,
+   * undefined until pushed). requestQ10Status asks for a fresh map.
+   */
+  getQ10MapData(duid) {
+    const packets = this.q10MapPackets.get(duid) || {};
+    const dps = this.q10Dps.get(duid) || {};
+    return {
+      map: packets.map || null,
+      calibratedMap: packets.calibratedMap || null,
+      trace: packets.trace || null,
+      mapAt: packets.mapAt || 0,
+      traceAt: packets.traceAt || 0,
+      zones: dps[String(b01Q10.DP.RESTRICTED_ZONE_UP)],
+      walls: dps[String(b01Q10.DP.VIRTUAL_WALL_UP)],
+    };
+  }
+
+  /**
+   * A V1 robot's current map (get_map_v1), decrypted and decompressed, or
+   * null when the robot answers with something else (it says "retry" while
+   * busy). Always asked over the cloud: the answer is encrypted for this
+   * client's MQTT session.
+   */
+  async getMapV1(duid) {
+    const answer = await this.messageQueueHandler.sendRequest(
+      duid,
+      "get_map_v1",
+      [],
+      true
+    );
+    return Buffer.isBuffer(answer) ? answer : null;
   }
 
   // A live status field, or undefined when unknown or stale. Values older

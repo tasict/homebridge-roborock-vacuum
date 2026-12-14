@@ -62,6 +62,18 @@ export type RoborockDeviceNotify = (
   duid?: string
 ) => void;
 
+/** What a Q10 pushed for its map (roborockAPI getQ10MapData). */
+export interface RoborockQ10MapData {
+  map: Buffer | null;
+  calibratedMap: Buffer | null;
+  trace: Buffer | null;
+  mapAt: number;
+  traceAt: number;
+  // Base64 data point blobs: no-go zones (55) and virtual walls (57).
+  zones?: string;
+  walls?: string;
+}
+
 export interface RoborockApi {
   // Lifecycle
   isInited(): boolean;
@@ -89,6 +101,17 @@ export interface RoborockApi {
     state: number | string | undefined
   ): boolean;
   getTranslation(key: string): string;
+  isQ10Device(duid: string): boolean;
+  isMapDiscoveryRunning(duid: string): boolean;
+  onlineChecker(duid: string): Promise<boolean>;
+
+  // Map view
+  getMapV1(duid: string): Promise<Buffer | null>;
+  requestQ10Status(
+    duid: string,
+    options?: { countStall?: boolean }
+  ): Promise<void>;
+  getQ10MapData(duid: string): RoborockQ10MapData;
 
   // Commands
   app_start(duid: string): Promise<void>;

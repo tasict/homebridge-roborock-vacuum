@@ -53,6 +53,17 @@ describe("redact", () => {
     ]);
   });
 
+  it("hides the key a map request asks its answer to be encrypted with", () => {
+    const payload = JSON.stringify({
+      id: 12,
+      method: "get_map_v1",
+      params: [],
+      security: { endpoint: "abc", nonce: "0123456789ABCDEF" },
+    });
+    expect(forLog(payload)).not.toContain("0123456789ABCDEF");
+    expect(forLog(payload)).toContain("get_map_v1");
+  });
+
   it("leaves other values alone", () => {
     const payload = Buffer.from("raw");
 

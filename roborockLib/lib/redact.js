@@ -4,8 +4,9 @@
 // control of a vacuum or the account, and identifiers of the user, the
 // vacuum and the home Wi-Fi. Debug logs are pasted into public issues, and a
 // local key lets anyone on the LAN drive the vacuum. Follows the redaction of
-// python-roborock's diagnostics (#1026). Local IP addresses are kept: they
-// are needed to diagnose the local connection.
+// python-roborock's diagnostics (#1026). The nonce of a map request is the
+// key its answer is encrypted with. Local IP addresses are kept: they are
+// needed to diagnose the local connection.
 const SENSITIVE_FIELDS = new Set(
   [
     "localKey",
@@ -27,6 +28,7 @@ const SENSITIVE_FIELDS = new Set(
     "latitude",
     "longitude",
     "geoName",
+    "nonce",
   ].map((field) => field.toLowerCase())
 );
 

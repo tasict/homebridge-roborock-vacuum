@@ -4,6 +4,7 @@ const mqtt = require("mqtt");
 const crypto = require("crypto");
 const zlib = require("zlib");
 const { forLog } = require("./redact");
+const { MapResponseParts, isAnswerForEndpoint } = require("./mapResponseParts");
 
 // Protocol 301 header (little-endian): endpoint(15, NUL-padded)
 // unknown(1) id(2) unknown(6). Returns null when the payload is too short to
@@ -39,6 +40,7 @@ class roborock_mqtt_connector {
     // devices and leaked when the second chunk never arrived).
     this.photoGzipChunks = [];
     this.photoChunkID = 0;
+    this.mapParts = new MapResponseParts();
   }
 
   async initUser(userdata) {
@@ -218,6 +220,60 @@ class roborock_mqtt_connector {
     pending.resolve(dps.result);
   }
 
+  // Decrypt and decompress a map answer (one protocol 301 message, or the
+  // parts of one put back together) and settle the request it answers. The
+  // 24-byte header names this client's endpoint and the request id; the rest
+  // is AES-128-CBC with the client's nonce and a zero IV, then gzip.
+  decodeMapAnswer(duid, payload) {
+    const header = parse301Header(payload.subarray(0, 24));
+    if (!header || !isAnswerForEndpoint(payload, endpoint)) {
+      this.adapter.log.debug(
+        `Ignoring protocol 301 message for ${duid} (${payload.length} bytes); it is not a map response to this client.`
+      );
+      return;
+    }
+
+    let decrypted;
+    try {
+      const decipher = crypto.createDecipheriv(
+        "aes-128-cbc",
+        this.adapter.nonce,
+        Buffer.alloc(16, 0)
+      );
+      decrypted = Buffer.concat([
+        decipher.update(payload.subarray(24)),
+        decipher.final(),
+      ]);
+    } catch (error) {
+      this.adapter.log.warn(
+        `Failed to decrypt the map response ${header.id} for ${duid}: ${error.message}`
+      );
+      return;
+    }
+
+    // Map payloads can be large; decompress off the event loop.
+    zlib.gunzip(decrypted, (error, decompressed) => {
+      if (error) {
+        this.adapter.log.error(
+          `Failed to gunzip protocol 301 payload for ${duid}: ${error.message}`
+        );
+        return;
+      }
+
+      if (this.adapter.pendingRequests.has(header.id)) {
+        const { resolve, timeout } = this.adapter.pendingRequests.get(
+          header.id
+        );
+        this.adapter.clearTimeout(timeout);
+        this.adapter.pendingRequests.delete(header.id);
+        this.adapter.log.debug(
+          `Cloud message with protocol 301 and id ${header.id} received.`
+        );
+        resolve(decompressed);
+      }
+    });
+  }
+
   // Q10 robots push data points on protocol 102 and map packets on protocol
   // 301, neither in the V1 layout handled in initMQTT_Message (see
   // lib/b01Q10.js).
@@ -328,10 +384,14 @@ class roborock_mqtt_connector {
               this.photoGzipChunks = [data.payload.slice(56)];
               this.photoChunkID = photoData.id;
             }
+          } else {
+            // A part of a map answer split over several messages.
+            const answer = this.mapParts.add(duid, data, endpoint);
+            if (answer) {
+              this.decodeMapAnswer(duid, answer);
+            }
           }
         } else if (data.protocol == 301) {
-          const data2 = parse301Header(data.payload.subarray(0, 24));
-
           if (
             data.seq == 2 &&
             this.photoGzipChunks.length > 0 &&
@@ -377,46 +437,15 @@ class roborock_mqtt_connector {
                 );
                 resolve(data.payload.slice(56));
               }
-            } else if (
-              data2 &&
-              data2.endpoint &&
-              endpoint.startsWith(data2.endpoint)
-            ) {
-              const iv = Buffer.alloc(16, 0);
-              const decipher = crypto.createDecipheriv(
-                "aes-128-cbc",
-                this.adapter.nonce,
-                iv
-              );
-              const decrypted = Buffer.concat([
-                decipher.update(data.payload.subarray(24)),
-                decipher.final(),
-              ]);
-              // Map payloads can be large; decompress off the event loop.
-              zlib.gunzip(decrypted, (error, decompressed) => {
-                if (error) {
-                  this.adapter.log.error(
-                    `Failed to gunzip protocol 301 payload for ${duid}: ${error.message}`
-                  );
-                  return;
-                }
-
-                if (this.adapter.pendingRequests.has(data2.id)) {
-                  const { resolve, timeout } = this.adapter.pendingRequests.get(
-                    data2.id
-                  );
-                  this.adapter.clearTimeout(timeout);
-                  this.adapter.pendingRequests.delete(data2.id);
-                  this.adapter.log.debug(
-                    `Cloud message with protocol 301 and id ${data2.id} received.`
-                  );
-                  resolve(decompressed);
-                }
-              });
             } else {
-              this.adapter.log.debug(
-                `Ignoring protocol 301 message for ${duid} (${data.payload.length} bytes); it is not a map response to this client.`
-              );
+              const answer = this.mapParts.add(duid, data, endpoint);
+              if (answer) {
+                this.decodeMapAnswer(duid, answer);
+              } else {
+                this.adapter.log.debug(
+                  `Ignoring protocol 301 message for ${duid} (${data.payload.length} bytes) for now; it is not a whole map response to this client.`
+                );
+              }
             }
           }
         } else if (data.protocol == 500) {

@@ -233,6 +233,41 @@ describe("cloud MQTT replies", () => {
   });
 });
 
+describe("messageQueueHandler request timeouts", () => {
+  function timedOut(secure: boolean) {
+    jest.useFakeTimers();
+    const api = createApi();
+    api.message.buildPayload = jest.fn(async () => "{}");
+    api.message.buildRoborockMessage = jest.fn(async () => Buffer.from("x"));
+    api.localConnector.isConnected.mockReturnValue(false);
+    api.recordCloudTimeout = jest.fn();
+    api.recordMethodTimeout = jest.fn();
+    const method = secure ? "get_map_v1" : "get_status";
+    const request = api.messageQueueHandler
+      .sendRequest("d2", method, [], secure)
+      .catch((error: Error) => error);
+    return { api, request };
+  }
+
+  it("counts a status request that times out", async () => {
+    const { api, request } = timedOut(false);
+    await jest.advanceTimersByTimeAsync(10001);
+    expect(await request).toBeInstanceOf(Error);
+    expect(api.recordCloudTimeout).toHaveBeenCalledTimes(1);
+    expect(api.recordMethodTimeout).toHaveBeenCalledWith("d2", "get_status");
+    api.clearTimersAndIntervals();
+  });
+
+  it("does not count a map request that times out", async () => {
+    const { api, request } = timedOut(true);
+    await jest.advanceTimersByTimeAsync(10001);
+    expect(await request).toBeInstanceOf(Error);
+    expect(api.recordCloudTimeout).not.toHaveBeenCalled();
+    expect(api.recordMethodTimeout).not.toHaveBeenCalled();
+    api.clearTimersAndIntervals();
+  });
+});
+
 describe("Roborock active status polling", () => {
   function createPollingApi(state: number) {
     const api = createApi();

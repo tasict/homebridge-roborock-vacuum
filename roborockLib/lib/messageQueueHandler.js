@@ -1,6 +1,7 @@
 "use strict";
 
 const b01Q10 = require("./b01Q10");
+const { forLog } = require("./redact");
 
 const requestTimeout = 10000; // 10s
 
@@ -224,14 +225,24 @@ class messageQueueHandler {
           reject();
         } else {
           // setup Timeout
+          // A map or photo that does not arrive says nothing about the
+          // connection the status polling relies on, so it neither slows
+          // that method's polling nor counts towards restarting MQTT.
+          const countsTimeout = !secure && !photo;
           const timeout = this.adapter.setTimeout(() => {
             this.adapter.pendingRequests.delete(messageID);
             this.adapter.localConnector.clearChunkBuffer(duid);
-            if (typeof this.adapter.recordMethodTimeout === "function") {
+            if (
+              countsTimeout &&
+              typeof this.adapter.recordMethodTimeout === "function"
+            ) {
               this.adapter.recordMethodTimeout(duid, method);
             }
             if (useCloudConnection) {
-              if (typeof this.adapter.recordCloudTimeout === "function") {
+              if (
+                countsTimeout &&
+                typeof this.adapter.recordCloudTimeout === "function"
+              ) {
                 this.adapter.recordCloudTimeout();
               }
               reject(
@@ -283,7 +294,7 @@ class messageQueueHandler {
           if (useCloudConnection) {
             this.adapter.rr_mqtt_connector.sendMessage(duid, roborockMessage);
             this.adapter.log.debug(
-              `Sent payload for ${duid} with ${payload} using cloud connection`
+              `Sent payload for ${duid} with ${forLog(payload)} using cloud connection`
             );
             //client.publish(`rr/m/i/${rriot.u}/${mqttUser}/${duid}`, roborockMessage, { qos: 1 });
             // this.adapter.log.debug(`Promise for messageID ${messageID} created. ${this.adapter.message._decodeMsg(roborockMessage, duid).payload}`);
@@ -302,7 +313,7 @@ class messageQueueHandler {
             }
             // this.adapter.log.debug(`sent fullMessage: ${fullMessage.toString("hex")}`);
             this.adapter.log.debug(
-              `Sent payload for ${duid} with ${payload} using local connection`
+              `Sent payload for ${duid} with ${forLog(payload)} using local connection`
             );
           }
         }

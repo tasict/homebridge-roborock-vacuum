@@ -661,6 +661,22 @@ describe("Q10 status", () => {
     }
   });
 
+  it("does not count the map view's requests toward a stalled session", async () => {
+    jest.useFakeTimers({ doNotFake: ["setImmediate", "nextTick"] });
+    try {
+      const { api, client } = await createApi();
+      const recordCloudTimeout = jest.spyOn(api, "recordCloudTimeout");
+
+      await api.requestQ10Status(Q10, { countStall: false });
+      jest.advanceTimersByTime(10000);
+
+      expect(published(api, client, Q10)).toHaveLength(1);
+      expect(recordCloudTimeout).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("does not ask an offline robot for its status", async () => {
     jest.useFakeTimers({ doNotFake: ["setImmediate", "nextTick"] });
     try {
@@ -714,5 +730,50 @@ describe("Q10 rooms", () => {
     expect(api.getSegmentRooms(Q10)).toEqual([]);
     expect(api.deviceNotify).not.toHaveBeenCalled();
     expect(api.log.error).not.toHaveBeenCalled();
+  });
+});
+
+describe("Q10 map view data", () => {
+  it("keeps the latest map and path packets and the zone data points", async () => {
+    const { api, client } = await createApi();
+    expect(api.getQ10MapData(Q10)).toMatchObject({ map: null, trace: null });
+
+    const placed = mapPacket(8, 6, [roomRecord(16, "Kitchen")]);
+    placed.writeInt16BE(-3760, 11);
+    placed.writeInt16BE(1920, 13);
+    await deliver(api, client, Q10, 301, placed);
+    const keepalive = mapPacket(8, 6, [roomRecord(16, "Kitchen")]);
+    await deliver(api, client, Q10, 301, keepalive);
+    const trace = Buffer.from("0201000100000000000000000000", "hex");
+    await deliver(api, client, Q10, 301, trace);
+    await pushDps(api, client, { 55: "AQAA", 57: "AA==" });
+
+    const data = api.getQ10MapData(Q10);
+    expect(data.map).toEqual(keepalive);
+    // The keepalive does not place the map; the packet before it does.
+    expect(data.calibratedMap).toEqual(placed);
+    expect(data.trace).toEqual(trace);
+    expect(data.mapAt).toBeGreaterThan(0);
+    expect(data.traceAt).toBeGreaterThan(0);
+    expect(data.zones).toBe("AQAA");
+    expect(data.walls).toBe("AA==");
+  });
+
+  it("asks a V1 robot for its map over the cloud as a secure request", async () => {
+    const { api } = await createApi();
+    api.messageQueueHandler.sendRequest = jest.fn(async () =>
+      Buffer.from("rr")
+    );
+    expect(await api.getMapV1("d1")).toEqual(Buffer.from("rr"));
+    expect(api.messageQueueHandler.sendRequest).toHaveBeenCalledWith(
+      "d1",
+      "get_map_v1",
+      [],
+      true
+    );
+
+    // A busy robot answers "retry".
+    api.messageQueueHandler.sendRequest = jest.fn(async () => ["retry"]);
+    expect(await api.getMapV1("d1")).toBeNull();
   });
 });
