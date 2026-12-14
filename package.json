@@ -72,7 +72,7 @@
     "qrcode-generator": "^2.0.4"
   },
   "devDependencies": {
-    "@babel/core": "7.29.17",
+    "@babel/core": "7.29.19",
     "@babel/preset-env": "7.29.17",
     "@babel/preset-typescript": "7.29.17",
     "@types/jest": "30.0.0",
@@ -81,12 +81,12 @@
     "babel-jest": "30.5.2",
     "homebridge": "^2.5.1",
     "jest": "30.5.2",
-    "prettier": "3.10.2",
-    "rimraf": "6.1.4",
+    "prettier": "3.10.3",
+    "rimraf": "6.1.5",
     "typescript": "7.0.2"
   },
   "overrides": {
-    "glob": "^14.0.7",
-    "minimatch": "^11.0.10"
+    "glob": "^15.0.3",
+    "minimatch": "^11.0.13"
   }
 }
