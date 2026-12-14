@@ -79,6 +79,37 @@ class Element {
   }
 }
 
+// The region list as index.html declares it. Like a browser's select, it
+// only takes the value of one of its options and is empty otherwise.
+function regionSelect(): Element {
+  const select = new Element("select");
+  const html = readFileSync(
+    join(__dirname, "../homebridge-ui/public/index.html"),
+    "utf8"
+  );
+  const list = html.match(/<select id="base-url"[\s\S]*?<\/select>/)![0];
+  for (const [, value, label] of list.matchAll(
+    /<option value="([^"]*)">\s*([^<]*?)\s*<\/option>/g
+  )) {
+    const option = new Element("option");
+    option.value = value;
+    option.textContent = label;
+    select.append(option);
+  }
+  let selected = "";
+  Object.defineProperty(select, "value", {
+    get: () => selected,
+    set: (value: string) => {
+      selected = select
+        .querySelectorAll("option")
+        .some((option) => option.value === value)
+        ? value
+        : "";
+    },
+  });
+  return select;
+}
+
 async function openSettings(savedConfig: Record<string, unknown> = {}) {
   let configs = [
     {
@@ -91,7 +122,7 @@ async function openSettings(savedConfig: Record<string, unknown> = {}) {
   const nodes = new Map<string, Element>();
   const getElementById = (id: string) => {
     if (!nodes.has(id)) {
-      const element = new Element();
+      const element = id === "base-url" ? regionSelect() : new Element();
       new Element().append(element);
       nodes.set(id, element);
     }
@@ -152,10 +183,44 @@ async function openSettings(savedConfig: Record<string, unknown> = {}) {
   return {
     controls,
     homebridge,
+    element: getElementById,
     config: () => configs[0] as Record<string, unknown>,
     save: () => runInContext("saveCredentials()", context),
   };
 }
+
+describe("settings page region", () => {
+  it("restores a listed region and saves it unchanged", async () => {
+    const ui = await openSettings({ baseURL: "https://euiot.roborock.com" });
+    expect(ui.element("base-url").value).toBe("https://euiot.roborock.com");
+    await ui.save();
+    expect(ui.config().baseURL).toBe("https://euiot.roborock.com");
+  });
+
+  it("keeps an endpoint that the region list does not offer", async () => {
+    const ui = await openSettings({
+      baseURL: "https://api-roborock.example.invalid:555/",
+    });
+    const select = ui.element("base-url");
+    expect(select.value).toBe("https://api-roborock.example.invalid:555");
+    expect(select.querySelectorAll("option").at(-1)!.textContent).toBe(
+      "Custom (api-roborock.example.invalid:555)"
+    );
+    await ui.save();
+    expect(ui.config().baseURL).toBe(
+      "https://api-roborock.example.invalid:555"
+    );
+  });
+
+  it("keeps auto-detection when no endpoint is set", async () => {
+    const ui = await openSettings();
+    const select = ui.element("base-url");
+    expect(select.value).toBe("");
+    expect(select.querySelectorAll("option")).toHaveLength(5);
+    await ui.save();
+    expect(ui.config().baseURL).toBeUndefined();
+  });
+});
 
 describe("return-to-dock custom UI", () => {
   it("keeps the switch disabled by default for HAP and Matter devices", async () => {

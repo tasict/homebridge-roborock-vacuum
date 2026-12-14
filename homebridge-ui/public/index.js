@@ -177,9 +177,7 @@ async function loadConfig() {
   }
   // An absent baseURL means auto-detection; keep the auto option selected
   // instead of forcing the US endpoint.
-  elements.baseUrl.value = config.baseURL
-    ? normalizeBaseUrl(config.baseURL)
-    : "";
+  selectBaseUrl(config.baseURL ? normalizeBaseUrl(config.baseURL) : "");
   elements.language.value = config.language || "en";
   renderSkipDevices(config.skipDevices);
   matterSelected.clear();
@@ -230,6 +228,23 @@ function getPassword() {
 
 function getBaseUrl() {
   return elements.baseUrl.value;
+}
+
+// A select only takes the value of one of its options. An endpoint set in
+// config.json that the region list does not offer would leave nothing
+// selected, and the next save would drop it and switch to auto-detection, so
+// it gets an option of its own.
+function selectBaseUrl(value) {
+  const listed = Array.from(elements.baseUrl.querySelectorAll("option")).some(
+    (option) => option.value === value
+  );
+  if (!listed) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = `Custom (${value.replace(/^https?:\/\//i, "")})`;
+    elements.baseUrl.appendChild(option);
+  }
+  elements.baseUrl.value = value;
 }
 
 function getLanguage() {
