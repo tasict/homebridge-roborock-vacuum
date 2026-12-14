@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.6.1
+
+- **Fix**: The robotic-arm states of the G30 Space (sorting items, picking up by remote control, retracting the arm) and the dancing mode of the G20S Ultra and G30 Space are recognized. Over Matter the vacuum showed as Stopped during them, and the HomeKit accessory logged an unknown state. They now show as Running, and arm work during a clean counts as cleaning
+- **Fix (scenes)**: A scene that the Roborock cloud refuses to run is now logged with the cloud's code and message (`Scene "…" did not run: the Roborock cloud answered code …`). A refused scene used to do nothing and leave no trace in the log
+- **Fix (settings)**: An endpoint set by hand in `baseURL` that the Region list does not offer, such as `https://ruiot.roborock.com`, is kept when the settings are saved. The settings page left the Region list empty for it, and the next save removed it, so the plugin switched to region auto-detection. It now shows as "Custom (…)" in the Region list
+- **Change (dependencies)**: Dependencies are updated, and `npm audit` reports no known vulnerability
+
+If the plugin is useful to you, please give it a star on [GitHub](https://github.com/tasict/homebridge-roborock-vacuum). Stars help other Homebridge users find it.
+
 ## 2.6.0
 
 - **New**: An optional return-to-dock switch for each vacuum, for Apple Home automations such as arriving home (#67). Apple Home does not offer a Matter vacuum's Go Home as an automation action, and setting the vacuum to Idle stops it where it is. Turn on **Return-to-dock action switch** for a vacuum on the settings page and restart Homebridge: a switch on the plugin's HomeKit bridge sends the vacuum to its dock when it is turned on, and turns off again a second later. It works for HomeKit and Matter vacuums and is off by default. When the plugin's HomeKit bridge is already in Apple Home, it needs no extra pairing. See "Return-to-dock action switch" in the README
