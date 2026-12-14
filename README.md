@@ -277,7 +277,7 @@ The plugin reads the map only while the page is open: every 5 seconds while the 
 
 - Maps come through the Roborock cloud, even for robots the plugin otherwise controls over your network. While the cloud is unreachable, the page shows the last map it read and says so.
 - Only the floor the robot is on is shown. While the plugin briefly loads another floor to read its rooms (see [Multi-floor maps](#multi-floor-maps)), the map pauses.
-- Robots that speak another protocol (wet-dry vacuums, the Q7 series) have no map view yet.
+- Robots that speak another protocol, such as the wet-dry vacuums, have no map view yet; the settings page says so next to them.
 
 ### Q10 maps (Beta)
 
