@@ -52,11 +52,11 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       tarball: ${{ steps.pack.outputs.tarball }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -95,7 +95,7 @@ jobs:
           TARBALL=$(npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/release" | tail -n 1)
           echo "tarball=$TARBALL" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release
           path: ${{ runner.temp }}/release
@@ -111,16 +111,16 @@ jobs:
       VERSION: ${{ needs.prepare.outputs.version }}
       TARBALL: ${{ needs.prepare.outputs.tarball }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release
           path: ${{ runner.temp }}/release
 
       # No dependency installs here: npm version edits package.json and
       # package-lock.json only, and scripts are skipped.
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
