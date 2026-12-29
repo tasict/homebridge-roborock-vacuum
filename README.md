@@ -6,11 +6,14 @@
 
 **Website: [tasict.github.io/homebridge-roborock-vacuum](https://tasict.github.io/homebridge-roborock-vacuum/)** (English, 繁體中文, 日本語)
 
+[![Certified by Homebridge](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/homebridge/plugins/latest/assets/badges/homebridge-roborock-vacuum.json&style=flat)](https://github.com/homebridge/plugins/wiki/Certified-by-Homebridge)
 [![npm version](https://img.shields.io/npm/v/homebridge-roborock-vacuum?color=%23cb3837&label=npm)](https://www.npmjs.com/package/homebridge-roborock-vacuum)
 [![npm downloads](https://img.shields.io/npm/dm/homebridge-roborock-vacuum)](https://www.npmjs.com/package/homebridge-roborock-vacuum)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 `homebridge-roborock-vacuum` is a [Homebridge](https://homebridge.io) plugin that brings Roborock robot vacuums into Apple Home, over HomeKit or Matter. Sign in with your Roborock app account and the plugin finds your vacuums by itself; you can then start and stop them from the Home app, with Siri or from automations. Commands go to the vacuum over your home network, so it stays controllable when the Roborock cloud is down.
+
+The plugin is [Certified by Homebridge](https://github.com/homebridge/plugins/wiki/Certified-by-Homebridge): the Homebridge project checks each new stable version automatically, and the badge above shows the latest result. Homebridge UI 5.31.1 and later marks certified plugins with a shield.
 
 Free and open source. If it saves you a few chores, you can [buy me a boba](https://tasict.bobaboba.me) (by card, no PayPal account needed) or [tip with PayPal](https://paypal.me/tasict).
 
@@ -24,6 +27,7 @@ This plugin is inspired by and adapted from the [ioBroker.roborock](https://gith
 - **Roborock scenes as switches** — every enabled scene from the Roborock app that uses the vacuum can be run from Apple Home. Each switch has the scene's name, and a name you give it in the Home app is kept.
 - **Dock mop-wash switch** on docks that wash the mop. See [Dock mop-wash switch](#dock-mop-wash-switch).
 - **Optional return-to-dock action switch** on the existing HomeKit bridge, usable in arrival automations with either HomeKit or Matter vacuums. See [Return-to-dock action switch](#return-to-dock-action-switch).
+- **Optional cleaning and error sensors** on the existing HomeKit bridge, for automations and notifications when a clean starts or ends or the vacuum needs help. See [Cleaning and error sensors](#cleaning-and-error-sensors).
 - **Consumables** (HomeKit) — remaining life of the filter, main brush and side brush, with a change reminder at 5% or less.
 - **Clear errors from the settings page** — an error the vacuum or dock keeps reporting after you fixed the cause can be cleared without the Roborock app. See [Clearing device errors](#clearing-device-errors).
 - **Map view** — each vacuum's map, its cleaning path and its status, on the settings page. See [Map view](#map-view).
@@ -86,6 +90,7 @@ The settings page writes these keys to the `RoborockVacuumPlatform` block in `co
 | `matterDevices`       | Device IDs to publish over Matter instead of HomeKit. Ignored without Homebridge 2 and Matter.                                                                                                                                              |
 | `matterSceneDevices`  | Matter device IDs whose Roborock scenes become Matter buttons. When omitted, every Matter device gets them.                                                                                                                                 |
 | `returnToDockDevices` | Device IDs that get a return-to-dock action switch on the existing HomeKit bridge. Disabled when omitted or empty; accepts a list or comma- or newline-separated string. See [Return-to-dock action switch](#return-to-dock-action-switch). |
+| `statusSensorDevices` | Device IDs that get a cleaning and an error contact sensor on the existing HomeKit bridge. Disabled when omitted or empty; accepts the same formats. See [Cleaning and error sensors](#cleaning-and-error-sensors).                         |
 | `currentRoomMqtt`     | Optional current-room telemetry, see [Current Room → MQTT](#current-room--mqtt-optional-telemetry).                                                                                                                                         |
 | `debugMode`           | Write debug messages to the Homebridge log. Default `false`.                                                                                                                                                                                |
 
@@ -235,11 +240,26 @@ For each vacuum that is not skipped, the plugin settings page offers a **Return-
 
 The switch appears on the plugin's **existing HomeKit/HAP bridge**. If that bridge is already paired in Apple Home, no additional pairing is needed, including no separate Matter pairing. The native Matter vacuum stays as it is. The switch works independently of Roborock scene buttons and can be enabled while those are disabled.
 
-Turning the switch **ON** sends the vacuum back to its dock. The switch resets to **OFF** after the command succeeds or fails, ready for the next use. **OFF** has no effect on the vacuum. Its switch state indicates an action request, not whether the vacuum is currently docked. The native Matter vacuum's **Idle** command continues to stop it where it is.
+Turning the switch **ON** sends the vacuum back to its dock. The switch resets to **OFF** after the command succeeds or fails, ready for the next use. **OFF** has no effect on the vacuum. A vacuum that is still busy stopping refuses to go home for a moment, so the plugin asks it up to three times within a few seconds; the same goes for turning off the HomeKit tile and for Go Home over Matter. Its switch state indicates an action request, not whether the vacuum is currently docked. The native Matter vacuum's **Idle** command continues to stop it where it is.
 
 The switch is named after the vacuum, followed by "return to dock" in the language chosen with `language`, for example `Saros Z70 Return to dock` or, in German, `Saros Z70 zur Station`. The name is given when the switch is added, so changing `language` later does not rename it. You can rename the switch in your home app.
 
 For an Apple Home arrival automation, choose the desired arrival trigger, select this action switch and set it to **ON**. Each run requests a return to the dock; the automatic reset makes the switch ready for the next arrival.
+
+## Cleaning and error sensors
+
+For each vacuum that is not skipped, the plugin settings page offers a **Cleaning and error sensors** toggle in the vacuum's card. It is **disabled by default** and works with both **HomeKit (HAP)** and **Matter (Beta)** vacuums. Enable it for the desired vacuum and restart Homebridge. In `config.json`, select the device IDs with `statusSensorDevices`.
+
+The vacuum then gets two contact sensors on the plugin's **existing HomeKit/HAP bridge**, without any additional pairing if that bridge is already in Apple Home:
+
+| Sensor       | Open while                                                                                                                                                                                                                                                                          |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Cleaning** | a clean is under way, however it was started. It stays open while the vacuum is paused, stuck, or washing its mop or emptying its bin in the middle of a clean, and closes when the vacuum heads home after the last room, is stopped, or charges before it goes on with the clean. |
+| **Error**    | the vacuum or its dock reports an error, for example a stuck vacuum or an empty clean water tank. The Homebridge log says which error it is. An error that stays after you fixed its cause can be cleared; see [Clearing device errors](#clearing-device-errors).                   |
+
+Use them as triggers for Apple Home automations, such as a light or an announcement when **Cleaning** closes, or turn on their notifications in the Home app (the sensor's settings, **Status and Notifications**) to hear about an error on your phone.
+
+The sensors are named after the vacuum, followed by "Cleaning" or "Error" in the language chosen with `language`. The names are given when the sensors are added; you can rename them in your home app. A Q10 does not report whether a clean is unfinished or what its dock needs, so its **Cleaning** sensor closes whenever it stops cleaning, for example during a pause, and its **Error** sensor covers the vacuum only.
 
 ## Dock mop-wash switch
 
