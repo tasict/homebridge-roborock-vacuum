@@ -52,6 +52,20 @@ const CONSUMABLE_LIFE_HOURS = {
 // while the cloud push channel is down.
 const ACTIVE_STATUS_INTERVAL = 15 * 1000;
 
+// A robot that is still busy with a stop refuses to go to its dock for a
+// moment. Waits before asking again; the total stays well under the 9 seconds
+// after which HomeKit gives up on a write.
+const DOCK_RETRY_DELAYS = [1500, 2500];
+// Longest wait for the status in between; without it the command is repeated.
+const DOCK_STATUS_WAIT = 1000;
+
+// Returning, docking, charging, charged: a refused dock command needs no
+// repeat.
+const DOCKED_OR_DOCKING_STATES = [6, 8, 15, 100];
+// Emptying the bin, washing the mop or going to: the same, unless the robot
+// goes on with an unfinished clean afterwards.
+const DOCK_WORK_STATES = [22, 23, 25, 26];
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Bundled i18n catalogs, loaded statically so translation lookup never
@@ -194,6 +208,10 @@ class Roborock {
     // Resolved Roborock home id. May start null on a cloud-failed (local-only)
     // startup; updateHomeData learns it once the cloud is reachable.
     this.homeId = null;
+
+    // duid -> count of commands that decide what the robot does next; a dock
+    // command that is being repeated gives way to a newer one.
+    this.commandTurns = new Map();
 
     this.name = "roborock";
     this.deviceNotify = null;
@@ -1368,6 +1386,7 @@ class Roborock {
       }
       for (const duid of targets) {
         this.sceneRunner.cancel(duid);
+        this.takeTurn(duid);
       }
       const items = this.sceneRunner.localItems(scene);
       if (items && (await this.sceneRunner.start(scene, items))) {
@@ -1906,6 +1925,11 @@ class Roborock {
     return true;
   }
 
+  // A new start, stop, pause or scene takes over the robot.
+  takeTurn(duid) {
+    this.commandTurns.set(duid, (this.commandTurns.get(duid) || 0) + 1);
+  }
+
   async startCommand(duid, command, parameters) {
     if (!this.isInited()) {
       this.log.warn("Adapter not inited. Command not executed.");
@@ -1922,6 +1946,7 @@ class Roborock {
     if (["app_start", "app_zoned_clean", "app_goto_target"].includes(command)) {
       this.assertNoMapSwitch(duid, command);
     }
+    this.takeTurn(duid);
 
     switch (command) {
       case "app_zoned_clean":
@@ -2461,6 +2486,15 @@ class Roborock {
     await this.startCommand(duid, "app_pause", null);
   }
 
+  isDockedOrDocking(duid) {
+    const state = Number(this.getVacuumDeviceStatus(duid, "state"));
+    return (
+      DOCKED_OR_DOCKING_STATES.includes(state) ||
+      (DOCK_WORK_STATES.includes(state) &&
+        !(Number(this.getVacuumDeviceStatus(duid, "in_cleaning")) > 0))
+    );
+  }
+
   async app_charge(duid) {
     this.sceneRunner.cancel(duid);
     if (!this.isInited()) {
@@ -2475,18 +2509,44 @@ class Roborock {
     // actions need the actual result so a controller is not told they worked
     // while the command is still pending or has failed. Keep the existing
     // local/cloud fallback (and Q10 encoding) in the shared request queue.
-    const result = await this.messageQueueHandler.sendRequest(
-      duid,
-      "app_charge",
-      []
-    );
-    if (
-      result !== "ok" &&
-      !(Array.isArray(result) && result.length === 1 && result[0] === "ok")
-    ) {
+    const turn = this.commandTurns.get(duid);
+    for (let attempt = 0; ; attempt++) {
+      const result = await this.messageQueueHandler.sendRequest(
+        duid,
+        "app_charge",
+        []
+      );
+      if (
+        result === "ok" ||
+        (Array.isArray(result) && result.length === 1 && result[0] === "ok")
+      ) {
+        return;
+      }
+
       // Some transports map a device error to an absent result. Do not
       // interpret that (or any unknown reply) as a successful dock command.
-      throw new Error("Return-to-dock command was not acknowledged.");
+      // The robot answers like this while it is still stopping, so ask again
+      // unless it is on its dock or on the way there. A request without any
+      // answer has thrown above and is not repeated.
+      const statusRead = await Promise.race([
+        this.pollStatus(duid),
+        sleep(DOCK_STATUS_WAIT),
+      ]);
+      if (statusRead && this.isDockedOrDocking(duid)) {
+        return;
+      }
+      if (attempt >= DOCK_RETRY_DELAYS.length) {
+        throw new Error("Return-to-dock command was not acknowledged.");
+      }
+      this.log.debug(
+        `${duid} did not accept app_charge; asking again in ${DOCK_RETRY_DELAYS[attempt]} ms.`
+      );
+      await sleep(DOCK_RETRY_DELAYS[attempt]);
+      if (!this.isInited() || this.commandTurns.get(duid) !== turn) {
+        throw new Error(
+          "Return-to-dock command was dropped: another command took over."
+        );
+      }
     }
   }
 
@@ -2841,6 +2901,7 @@ class Roborock {
       return;
     }
     this.assertNoMapSwitch(duid, "app_segment_clean");
+    this.takeTurn(duid);
 
     await this.messageQueueHandler.sendRequest(duid, "app_segment_clean", [
       { segments: segments, repeat: repeat },
@@ -2861,6 +2922,7 @@ class Roborock {
       this.log.warn(`resume_segment_clean: unknown device ${duid}.`);
       return;
     }
+    this.takeTurn(duid);
 
     await this.messageQueueHandler.sendRequest(
       duid,

@@ -169,13 +169,136 @@ describe("app_charge acknowledgement", () => {
   });
 
   it.each([undefined, null, [], ["error"], { error: "busy" }])(
-    "rejects an absent or unrecognized command acknowledgement (%p)",
+    "rejects once the robot has refused every attempt (%p)",
     async (result) => {
-      const api = makeRoborock();
-      api.messageQueueHandler.sendRequest.mockResolvedValue(result);
-      await expect(api.app_charge(DUID)).rejects.toThrow(/not acknowledged/);
+      jest.useFakeTimers();
+      try {
+        const api = makeRoborock();
+        api.messageQueueHandler.sendRequest.mockResolvedValue(result);
+        const command = expect(api.app_charge(DUID)).rejects.toThrow(
+          /not acknowledged/
+        );
+        // HAP drops a write that takes 9 seconds.
+        await jest.advanceTimersByTimeAsync(6000);
+        await command;
+        expect(api.messageQueueHandler.sendRequest).toHaveBeenCalledTimes(3);
+      } finally {
+        jest.useRealTimers();
+      }
     }
   );
+
+  describe("while the robot is still busy with a stop", () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    /** Refuses the first dock commands; state is what a status poll reads. */
+    function makeBusyRobot(
+      refusals: number,
+      state: number | "",
+      inCleaning = 0
+    ) {
+      const api = makeRoborock();
+      let refused = 0;
+      api.messageQueueHandler.sendRequest.mockImplementation(
+        async (_duid: string, method: string) =>
+          method === "app_charge" && refused++ < refusals ? undefined : ["ok"]
+      );
+      api.pollStatus = jest.fn(async () => {
+        if (state === "") return false;
+        api.recordLiveStatus(DUID, { state, in_cleaning: inCleaning });
+        return true;
+      });
+      const docks = () =>
+        api.messageQueueHandler.sendRequest.mock.calls.filter(
+          (call: unknown[]) => call[1] === "app_charge"
+        ).length;
+      return { api, docks };
+    }
+
+    it("asks again until the robot accepts", async () => {
+      const { api, docks } = makeBusyRobot(2, 3);
+      const command = expect(api.app_charge(DUID)).resolves.toBeUndefined();
+      await jest.advanceTimersByTimeAsync(6000);
+      await command;
+      expect(docks()).toBe(3);
+    });
+
+    it("stays under HomeKit's 9 seconds when the status never arrives", async () => {
+      const { api, docks } = makeBusyRobot(5, "");
+      api.pollStatus = jest.fn(() => new Promise(() => {}));
+      const command = expect(api.app_charge(DUID)).rejects.toThrow(
+        /not acknowledged/
+      );
+      await jest.advanceTimersByTimeAsync(8000);
+      await command;
+      expect(docks()).toBe(3);
+    });
+
+    it("asks again when the status cannot be read", async () => {
+      const { api, docks } = makeBusyRobot(1, "");
+      const command = expect(api.app_charge(DUID)).resolves.toBeUndefined();
+      await jest.advanceTimersByTimeAsync(6000);
+      await command;
+      expect(docks()).toBe(2);
+    });
+
+    it.each([6, 8, 15, 22, 23, 100])(
+      "is done when the robot is on its dock or on the way (state %i)",
+      async (state) => {
+        const { api, docks } = makeBusyRobot(5, state);
+        const command = expect(api.app_charge(DUID)).resolves.toBeUndefined();
+        await jest.advanceTimersByTimeAsync(6000);
+        await command;
+        expect(docks()).toBe(1);
+      }
+    );
+
+    it("keeps asking a robot that washes its mop in the middle of a clean", async () => {
+      const { api, docks } = makeBusyRobot(5, 23, 1);
+      const command = expect(api.app_charge(DUID)).rejects.toThrow(
+        /not acknowledged/
+      );
+      await jest.advanceTimersByTimeAsync(6000);
+      await command;
+      expect(docks()).toBe(3);
+    });
+
+    it.each([
+      ["app_start", (api: any) => api.app_start(DUID)],
+      ["app_segment_clean", (api: any) => api.app_segment_clean(DUID, [16])],
+      ["resume_segment_clean", (api: any) => api.resume_segment_clean(DUID)],
+      ["app_pause", (api: any) => api.app_pause(DUID)],
+      ["a scene", (api: any) => api.executeScene({ val: 7 })],
+    ])("does not send the robot home from a later %s", async (_name, later) => {
+      const { api, docks } = makeBusyRobot(5, 3);
+      api.vacuums[DUID] = { command: jest.fn() };
+      api.scenesData = { result: [{ id: 7, name: "Kitchen" }] };
+      api.sceneRunner.targets = jest.fn(() => [DUID]);
+      api.sceneRunner.localItems = jest.fn(() => null);
+      api.executeSceneInCloud = jest.fn();
+      const command = expect(api.app_charge(DUID)).rejects.toThrow(
+        /another command/
+      );
+      await jest.advanceTimersByTimeAsync(500);
+      await later(api);
+      await jest.advanceTimersByTimeAsync(6000);
+      await command;
+      expect(docks()).toBe(1);
+    });
+
+    it("stops asking when the plugin shuts down", async () => {
+      const { api, docks } = makeBusyRobot(5, 3);
+      const command = expect(api.app_charge(DUID)).rejects.toThrow(
+        /another command|not initialized/
+      );
+      await jest.advanceTimersByTimeAsync(500);
+      api.bInited = false;
+      await jest.advanceTimersByTimeAsync(6000);
+      await command;
+      expect(docks()).toBe(1);
+    });
+  });
 
   it("accepts the Q10 queue's write acknowledgement", async () => {
     const api = makeRoborock();
