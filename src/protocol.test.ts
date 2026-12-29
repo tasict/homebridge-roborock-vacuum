@@ -24,6 +24,10 @@ describe("parseDeviceIds", () => {
   it("accepts arrays and drops blanks", () => {
     expect(parseDeviceIds(["a", " ", "b"])).toEqual(["a", "b"]);
   });
+
+  it.each([5, true, {}])("does not throw on a hand-edited %p", (value) => {
+    expect(() => parseDeviceIds(value as any)).not.toThrow();
+  });
 });
 
 describe("resolveDeviceProtocol", () => {

@@ -15,7 +15,8 @@ export function parseDeviceIds(value: string | string[] | undefined): string[] {
     return [];
   }
 
-  const entries = Array.isArray(value) ? value : value.split(/[\n,]+/);
+  // config.json is edited by hand, too: a number or a boolean must not throw.
+  const entries = Array.isArray(value) ? value : `${value}`.split(/[\n,]+/);
 
   return entries
     .map((entry) => `${entry}`.trim())
