@@ -11,6 +11,7 @@
   --brand: #e5413a;
   --act: #c42f28;
   --link: #bd2d26;
+  --certified: #2e7d32;
   --on-color: #ffffff;
   --stage: #f1e9e6;
   --walls: #d8cbc6;
@@ -39,6 +40,7 @@
     --brand: #ff6a5f;
     --act: #ff6a5f;
     --link: #ff8f86;
+    --certified: #81c784;
     --on-color: #1a1413;
     --stage: #221a18;
     --walls: #4a3b37;
@@ -256,6 +258,22 @@ p {
 }
 .fine {
   margin-top: 18px;
+  font-size: 14.5px;
+  color: var(--muted);
+}
+.certified {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 18px;
+  font-size: 15px;
+}
+.certified svg {
+  flex: none;
+  color: var(--certified);
+}
+.certified small {
+  display: block;
   font-size: 14.5px;
   color: var(--muted);
 }

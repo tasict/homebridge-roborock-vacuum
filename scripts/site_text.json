@@ -9,6 +9,8 @@
     "cta": "Get started",
     "github": "View on GitHub",
     "fine": "Free and open source. Works with Homebridge 1.6 or later; Matter needs Homebridge 2.",
+    "certified": "Certified by Homebridge",
+    "certified_p": "The Homebridge project checks each new stable version of the plugin automatically.",
     "vac": "Robot Vacuum",
     "rooms": {
       "living": "Living Room",
@@ -53,6 +55,10 @@
       [
         "Battery, charging and errors",
         "Battery level, charging state and a low-battery warning. A vacuum that reports an error or goes offline is flagged, and an error that stays after you fixed its cause can be cleared from the plugin settings."
+      ],
+      [
+        "Know when it's done or stuck",
+        "Two optional contact sensors per vacuum, on HomeKit or Matter: one is open while it cleans, the other while the vacuum or its dock reports an error. Use them in automations, or let the Home app notify you."
       ],
       [
         "Your Roborock scenes",
@@ -175,6 +181,8 @@
     "cta": "開始使用",
     "github": "在 GitHub 查看",
     "fine": "免費、開放原始碼。支援 Homebridge 1.6 以上；Matter 需要 Homebridge 2。",
+    "certified": "通過 Homebridge 認證（Certified by Homebridge）",
+    "certified_p": "外掛的每個新正式版都會經過 Homebridge 專案的自動檢查。",
     "vac": "掃地機器人",
     "rooms": {
       "living": "客廳",
@@ -219,6 +227,10 @@
       [
         "電量、充電與錯誤",
         "電量、充電狀態和低電量警告。掃地機器人回報錯誤或離線時會被標示出來；排除原因後仍未消失的錯誤，可以在外掛設定頁清除。"
+      ],
+      [
+        "打掃完或卡住時通知你",
+        "每台掃地機器人可加上兩個選用的接觸感應器（HomeKit 或 Matter 都可以）：一個在打掃時打開，另一個在機器人或基座回報錯誤時打開。可以用在自動化，也可以讓「家庭」App 通知你。"
       ],
       [
         "你的 Roborock 場景",
@@ -332,6 +344,8 @@
     "cta": "はじめる",
     "github": "GitHub で見る",
     "fine": "無料のオープンソース。Homebridge 1.6 以降に対応し、Matter には Homebridge 2 が必要です。",
+    "certified": "Homebridge 認定プラグイン（Certified by Homebridge）",
+    "certified_p": "新しい正式版が出るたびに、Homebridge プロジェクトが自動でチェックします。",
     "vac": "ロボット掃除機",
     "rooms": {
       "living": "リビング",
@@ -376,6 +390,10 @@
       [
         "バッテリー・充電・エラー",
         "バッテリー残量、充電状態、バッテリー低下の警告。エラーを報告したりオフラインになった掃除機は、そのことが表示されます。原因を取り除いても消えないエラーは、プラグインの設定画面から解除できます。"
+      ],
+      [
+        "掃除の終わりやトラブルがわかる",
+        "掃除機ごとに任意の接触センサーを 2 つ追加できます（HomeKit でも Matter でも）。1 つは掃除中に、もう 1 つは掃除機やドックがエラーを報告している間に「開」になります。オートメーションに使ったり、「ホーム」App の通知で受け取ったりできます。"
       ],
       [
         "Roborock のシーン",

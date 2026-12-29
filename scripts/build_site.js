@@ -14,6 +14,8 @@ const BASE = "https://tasict.github.io/homebridge-roborock-vacuum/";
 const REPO = "https://github.com/tasict/homebridge-roborock-vacuum";
 const NPM = "https://www.npmjs.com/package/homebridge-roborock-vacuum";
 const UPSTREAM = "https://github.com/copystring/ioBroker.roborock";
+const CERTIFIED =
+  "https://github.com/homebridge/plugins/wiki/Certified-by-Homebridge";
 const PAYPAL = "https://paypal.me/tasict";
 const BOBA = "https://tasict.bobaboba.me";
 
@@ -33,6 +35,9 @@ const PHONE =
   '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9.5 12 12 9.8l2.5 2.2M10.3 11.3v3.2h3.4v-3.2"/></svg>';
 const HUB =
   '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="6" rx="1.5"/><rect x="3" y="13" width="18" height="6" rx="1.5"/><path d="M7 8h.01M7 16h.01"/></svg>';
+
+const SHIELD =
+  '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 19.5 5.6v5.6c0 4.7-3.1 8.2-7.5 10-4.4-1.8-7.5-5.3-7.5-10V5.6z"/><path d="m8.6 12 2.4 2.4 4.4-4.8"/></svg>';
 
 // The hero's floor plan. Rooms are separated by 10-unit walls; doors are gaps the vacuum drives through. site.js reads
 // the same geometry back from the data attributes, so the plan and the vacuum's route stay in one place.
@@ -202,6 +207,7 @@ ${dir ? "" : REDIRECT}</head>
         <a href="${REPO}">${e(t.github)}</a>
       </div>
       <p class="fine">${e(t.fine)}</p>
+      <p class="certified">${SHIELD}<span><a href="${CERTIFIED}">${e(t.certified)}</a> <small>${e(t.certified_p)}</small></span></p>
     </div>
     <div class="stage" data-demo data-state="docked" data-t='${e(JSON.stringify(demoText))}'>
       ${plan(t)}
