@@ -250,6 +250,28 @@ describe("cloud MQTT map answers in several parts", () => {
     expect(api.rr_mqtt_connector.mapParts.pending.size).toBe(4);
   });
 
+  it("ignores an answer to another client of the same account", async () => {
+    // Clients that derive the endpoint from the account share it, and each
+    // encrypts its maps with a key of its own.
+    const { api, client } = await createApi();
+    const foreign = mapAnswer(api, content);
+    foreign.writeUInt16LE(43, 16);
+    crypto.randomFillSync(foreign, 24);
+    await deliverPart(
+      api,
+      client,
+      {
+        random: 9,
+        timestamp: Math.floor(Date.now() / 1000),
+        protocol: 301,
+        seq: 1,
+      },
+      foreign
+    );
+    expect(api.log.warn).not.toHaveBeenCalled();
+    expect(api.log.error).not.toHaveBeenCalled();
+  });
+
   it("warns without the data when an answer cannot be decrypted", async () => {
     const { api, client } = await createApi();
     pendingMap(api);

@@ -232,6 +232,15 @@ class roborock_mqtt_connector {
       );
       return;
     }
+    // Clients that derive the endpoint from the account (this plugin, Home
+    // Assistant) share it, so the answer may be for another one, encrypted
+    // with a key this client does not have. Late answers end here, too.
+    if (!this.adapter.pendingRequests.has(header.id)) {
+      this.adapter.log.debug(
+        `Ignoring map response ${header.id} for ${duid}; no request is waiting for it.`
+      );
+      return;
+    }
 
     let decrypted;
     try {
