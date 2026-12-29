@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.8.0
+
+- **Certified by Homebridge**: The plugin is now [Certified by Homebridge](https://github.com/homebridge/plugins/wiki/Certified-by-Homebridge). The Homebridge project checks each new stable version automatically, and Homebridge UI 5.31.1 and later marks the plugin with a shield
+- **New**: Optional cleaning and error sensors for each vacuum, for Apple Home automations and notifications. Turn on **Cleaning and error sensors** for a vacuum on the settings page and restart Homebridge: two contact sensors on the plugin's HomeKit bridge follow the vacuum. **Cleaning** is open while a clean is under way, however it was started, and stays open while the vacuum is paused, stuck, washing its mop or emptying its bin in the middle of it, so it closing means the clean is over or the vacuum went to charge. **Error** is open while the vacuum or its dock reports an error, and the log says which one. They work for HomeKit and Matter vacuums, are off by default and need no extra pairing when the plugin's HomeKit bridge is already in Apple Home. See "Cleaning and error sensors" in the README
+- **Fix**: Turning off a cleaning vacuum's HomeKit tile could leave it standing where it stopped. A vacuum that is still busy stopping refuses to go to its dock for a moment, and the plugin asked only once. It now asks up to three times within a few seconds, unless the vacuum is already on its dock or on the way, or another command was sent in the meantime. The return-to-dock switch and Go Home over Matter do the same
+- **Fix (map)**: Maps that the vacuum sends to another app on the same Roborock account, such as Home Assistant, are ignored. Each one could log `Failed to decrypt the map response`
+- **Fix (settings)**: A number or `true` in `config.json` where a list of device IDs belongs no longer keeps the plugin from starting
+
+If the plugin is useful to you, please give it a star on [GitHub](https://github.com/tasict/homebridge-roborock-vacuum). Stars help other Homebridge users find it.
+
 ## 2.7.1
 
 - **Improvement (settings)**: The settings page is laid out in cards, so it is clear which control belongs to which vacuum. Each vacuum has a card with its name, model and device ID, its **Publish as** choice, its switches (the return-to-dock action switch and, for a Matter vacuum, the scene buttons) and **Open map**. The vacuum's error and its Matter pairing code appear inside its card, and a skipped vacuum is shown dimmed, without options
