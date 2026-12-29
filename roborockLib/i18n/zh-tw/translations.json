@@ -130,6 +130,8 @@
   "rss": "訊號品質",
   "rtsp": "rtsp 串流",
   "sensor_dirty_time": "距上次清潔感測器的時間",
+  "sensor_cleaning": "清掃中",
+  "sensor_error": "異常",
   "set_carpet_clean_mode": "地毯迴避模式",
   "set_carpet_mode": "地毯增壓",
   "set_custom_mode": "設定自訂模式或吸力",

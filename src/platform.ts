@@ -18,6 +18,12 @@ import {
   RoborockReturnToDockAccessory,
   ReturnToDockContext,
 } from "./return_to_dock_accessory";
+import {
+  RoborockStatusSensorAccessory,
+  STATUS_SENSOR_KINDS,
+  StatusSensorContext,
+  StatusSensorKind,
+} from "./status_sensor_accessory";
 
 import RoborockPlatformLogger from "./logger";
 import { RoborockApi } from "./roborock_api";
@@ -145,6 +151,15 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
     string,
     RoborockReturnToDockAccessory
   >();
+  // Status sensors, keyed by accessory UUID (one per vacuum and kind).
+  private readonly statusSensorAccessories = new Map<
+    string,
+    PlatformAccessory<StatusSensorContext>
+  >();
+  private readonly statusSensorHandlers = new Map<
+    string,
+    RoborockStatusSensorAccessory
+  >();
 
   public readonly roborockAPI: RoborockApi;
   public readonly log: RoborockPlatformLogger;
@@ -157,6 +172,7 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
   // option is absent from the config (legacy) — enabled for every device.
   private readonly matterSceneDeviceIds: Set<string> | null;
   private readonly returnToDockDeviceIds: Set<string>;
+  private readonly statusSensorDeviceIds: Set<string>;
   // Device errors shown on the settings page, which can ask for them to be
   // resolved (see device_error_bridge.ts).
   private readonly errorBridge: DeviceErrorBridge;
@@ -192,6 +208,9 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
         : new Set(parseDeviceIds(this.platformConfig.matterSceneDevices));
     this.returnToDockDeviceIds = new Set(
       parseDeviceIds(this.platformConfig.returnToDockDevices)
+    );
+    this.statusSensorDeviceIds = new Set(
+      parseDeviceIds(this.platformConfig.statusSensorDevices)
     );
 
     // Initialise logging utility
@@ -280,6 +299,7 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
     await this.detectMatterSupport();
     this.reconcileHapCachedAccessories();
     this.reconcileReturnToDockAccessories();
+    this.reconcileStatusSensors();
     await this.reconcileMatterCachedAccessories();
     this.removeDeferredCachedAccessories();
     await this.loginAndDiscoverDevices();
@@ -382,6 +402,7 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
             dockWash.updateFromRoborockData(data);
           }
         }
+        self.updateStatusSensors(duid, data);
         self.publishDeviceErrors();
         return;
       }
@@ -407,6 +428,7 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
         for (const dockWash of self.matterDockWash.values()) {
           dockWash.refreshFromDevice();
         }
+        self.updateStatusSensors();
         self.publishDeviceErrors();
       }
     });
@@ -457,6 +479,18 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
             this.roborockAPI
           )
         );
+      }
+      return;
+    }
+    if (
+      typeof context?.statusSensor === "string" &&
+      typeof context.duid === "string"
+    ) {
+      const sensor =
+        restoredAccessory as PlatformAccessory<StatusSensorContext>;
+      this.statusSensorAccessories.set(sensor.UUID, sensor);
+      if (this.isStatusSensorWanted(sensor.context)) {
+        this.createStatusSensorHandler(sensor);
       }
       return;
     }
@@ -694,6 +728,7 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
           }
 
           self.discoverReturnToDockAccessory(device);
+          self.discoverStatusSensors(device);
 
           if (self.isMatterFallbackDevice(duid)) {
             self.log.warn(
@@ -801,6 +836,7 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
         return;
       }
       this.reconcileReturnToDockAccessories(true);
+      this.reconcileStatusSensors(true);
       for (const cachedAccessory of [...this.accessories]) {
         if (cachedAccessory.context) {
           const protocol = this.resolveProtocol(cachedAccessory.context);
@@ -1144,6 +1180,107 @@ export default class RoborockPlatform implements DynamicPlatformPlugin {
       } catch (error) {
         this.log.error(
           `Unable to remove return-to-dock switch '${accessory.displayName}': ${error}`
+        );
+      }
+    }
+  }
+
+  private isStatusSensorWanted(context: StatusSensorContext): boolean {
+    return (
+      this.statusSensorDeviceIds.has(context.duid) &&
+      !this.isSkippedDeviceId(context.duid) &&
+      STATUS_SENSOR_KINDS.includes(context.statusSensor)
+    );
+  }
+
+  private createStatusSensorHandler(
+    accessory: PlatformAccessory<StatusSensorContext>
+  ): RoborockStatusSensorAccessory {
+    const handler = new RoborockStatusSensorAccessory(
+      this.api,
+      this.homebridgeLogger,
+      accessory,
+      this.roborockAPI
+    );
+    this.statusSensorHandlers.set(accessory.UUID, handler);
+    return handler;
+  }
+
+  /**
+   * Add the opted-in contact sensors of a vacuum to the existing HAP bridge,
+   * whichever protocol the vacuum itself uses, and show its current status.
+   */
+  private discoverStatusSensors(device: any): void {
+    const duid: string = device.duid;
+    if (!this.statusSensorDeviceIds.has(duid)) {
+      return;
+    }
+    const names: Record<StatusSensorKind, string> = {
+      cleaning: this.roborockAPI.getTranslation("sensor_cleaning"),
+      error: this.roborockAPI.getTranslation("sensor_error"),
+    };
+    for (const kind of STATUS_SENSOR_KINDS) {
+      const uuid = this.api.hap.uuid.generate(
+        `roborock-status-sensor:${kind}:${duid}`
+      );
+      const cached = this.statusSensorAccessories.get(uuid);
+      const accessory =
+        cached ||
+        new this.api.platformAccessory<StatusSensorContext>(
+          `${device.name || duid} ${names[kind]}`,
+          uuid
+        );
+      accessory.context = { duid, statusSensor: kind };
+      const handler =
+        this.statusSensorHandlers.get(uuid) ||
+        this.createStatusSensorHandler(accessory);
+      handler.updateModel();
+      handler.updateFromRoborockData();
+      this.statusSensorAccessories.set(uuid, accessory);
+      if (cached) {
+        this.api.updatePlatformAccessories([accessory]);
+      } else {
+        this.log.info(
+          `Adding HomeKit status sensor '${accessory.displayName}' (${uuid}).`
+        );
+        this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [
+          accessory,
+        ]);
+      }
+    }
+  }
+
+  /** Pass a vacuum's status on to its sensors (all vacuums without a duid). */
+  private updateStatusSensors(
+    duid?: string,
+    data?: Record<string, unknown>
+  ): void {
+    for (const [uuid, handler] of this.statusSensorHandlers) {
+      const owner = this.statusSensorAccessories.get(uuid)?.context.duid;
+      if (duid === undefined || owner === duid) {
+        handler.updateFromRoborockData(data);
+      }
+    }
+  }
+
+  private reconcileStatusSensors(removeMissing = false): void {
+    for (const [uuid, accessory] of this.statusSensorAccessories) {
+      const missing =
+        removeMissing &&
+        this.roborockAPI.getVacuumDeviceData(accessory.context.duid) ===
+          undefined;
+      if (this.isStatusSensorWanted(accessory.context) && !missing) {
+        continue;
+      }
+      try {
+        this.api.unregisterPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [
+          accessory,
+        ]);
+        this.statusSensorHandlers.delete(uuid);
+        this.statusSensorAccessories.delete(uuid);
+      } catch (error) {
+        this.log.error(
+          `Unable to remove status sensor '${accessory.displayName}': ${error}`
         );
       }
     }

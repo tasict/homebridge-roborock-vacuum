@@ -130,6 +130,8 @@
   "rss": "Якість сигналу",
   "rtsp": "потік rtsp",
   "sensor_dirty_time": "Час після останнього очищення датчиків",
+  "sensor_cleaning": "Прибирання",
+  "sensor_error": "Помилка",
   "set_carpet_clean_mode": "Режим уникнення килимів",
   "set_carpet_mode": "Carpet Boost",
   "set_custom_mode": "Встановіть індивідуальний режим або потужність всмоктування",

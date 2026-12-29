@@ -416,7 +416,7 @@ input[type="checkbox"] {
   gap: 8px 20px;
 }
 
-/* A toggle inside a vacuum's card: the return-to-dock or scene switch. */
+/* A toggle inside a vacuum's card: scene buttons, return-to-dock, sensors. */
 .scene-toggle {
   display: flex;
   align-items: center;

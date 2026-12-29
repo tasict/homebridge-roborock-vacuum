@@ -559,3 +559,156 @@ describe("RoborockPlatform optional HomeKit return-to-dock actions", () => {
     }
   });
 });
+
+describe("RoborockPlatform optional HomeKit status sensors", () => {
+  const isSensor = (accessory: any) => accessory.context?.statusSensor;
+  const contact = (accessory: any) =>
+    accessory
+      .getService(actionHap.Service.ContactSensor)
+      .getCharacteristic(actionHap.Characteristic.ContactSensorState).value;
+
+  function setup(extraConfig: Record<string, unknown> = {}) {
+    const result = setupActionPlatform({
+      returnToDockDevices: "",
+      statusSensorDevices: "dev1",
+      language: "en",
+      ...extraConfig,
+    });
+    const status: Record<string, Record<string, number>> = {};
+    result.roborockAPI.getVacuumDeviceStatus = jest.fn(
+      (duid: string, field: string) => status[duid]?.[field] ?? ""
+    );
+    result.roborockAPI.pollStatus = jest.fn(async () => false);
+    return { ...result, status };
+  }
+
+  function cachedSensor(api: any, kind = "cleaning", duid = "dev1") {
+    const accessory = new api.platformAccessory(
+      "My sensor",
+      actionHap.uuid.generate(`roborock-status-sensor:${kind}:${duid}`)
+    );
+    accessory.context = { duid, statusSensor: kind };
+    accessory.addService(actionHap.Service.ContactSensor);
+    return accessory;
+  }
+
+  it("is disabled by default", async () => {
+    const { api, platform } = setup({ statusSensorDevices: undefined });
+    await platform.configurePlugin();
+    await platform.discoverDevices();
+    expect(hapRegistered(api).filter(isSensor)).toEqual([]);
+  });
+
+  it.each(["", "dev1,dev2"])(
+    "adds both sensors of an opted-in vacuum once (Matter devices: '%s')",
+    async (matterDevices) => {
+      const { api, platform, status } = setup({ matterDevices });
+      status.dev1 = { state: 5, in_cleaning: 1, error_code: 0 };
+      await platform.configurePlugin();
+      await platform.discoverDevices();
+      await platform.discoverDevices();
+      const sensors = hapRegistered(api).filter(isSensor);
+      expect(sensors.map((a: any) => a.displayName)).toEqual([
+        "Saros Z70 Cleaning",
+        "Saros Z70 Error",
+      ]);
+      expect(sensors.map(contact)).toEqual([1, 0]);
+      expect(sensors.map(actionModel)).toEqual([
+        "roborock.vacuum.a15",
+        "roborock.vacuum.a15",
+      ]);
+    }
+  );
+
+  it("follows status messages of its own vacuum and the periodic refresh", async () => {
+    const { api, platform, roborockAPI, status } = setup();
+    status.dev1 = { state: 8, in_cleaning: 0, error_code: 0 };
+    await platform.configurePlugin();
+    await platform.discoverDevices();
+    const [cleaning, error] = hapRegistered(api).filter(isSensor);
+    const notify = roborockAPI.setDeviceNotify.mock.calls[0][0];
+
+    notify("CloudMessage", { dps: { "121": 5 } }, "dev2");
+    expect(contact(cleaning)).toBe(0);
+    notify("CloudMessage", { dps: { "121": 5 } }, "dev1");
+    expect(contact(cleaning)).toBe(1);
+    notify("LocalMessage", [{ state: 12, error_code: 8 }], "dev1");
+    expect(contact(error)).toBe(1);
+
+    notify("HomeData", {});
+    expect(contact(cleaning)).toBe(0);
+    expect(contact(error)).toBe(0);
+  });
+
+  it("keeps a restored sensor out of the vacuum cache while the login fails", async () => {
+    const { api, platform, roborockAPI } = setup();
+    roborockAPI.isInited = jest.fn(() => false);
+    const cached = cachedSensor(api);
+    platform.configureAccessory(cached);
+    await platform.configurePlugin();
+    await platform.discoverDevices();
+    expect(api.unregisterPlatformAccessories).not.toHaveBeenCalled();
+    expect((platform as any).accessories).toEqual([]);
+  });
+
+  it("reuses a restored sensor and keeps its name", async () => {
+    const { api, platform } = setup();
+    const cached = cachedSensor(api);
+    platform.configureAccessory(cached);
+    await platform.configurePlugin();
+    await platform.discoverDevices();
+    expect(
+      hapRegistered(api)
+        .filter(isSensor)
+        .map((a: any) => a.context.statusSensor)
+    ).toEqual(["error"]);
+    expect(cached.displayName).toBe("My sensor");
+  });
+
+  it.each([{ statusSensorDevices: "" }, { skipDevices: "dev1" }])(
+    "removes restored sensors with %p, also without a login",
+    async (config) => {
+      const { api, platform, roborockAPI } = setup(config);
+      roborockAPI.isInited = jest.fn(() => false);
+      const cached = cachedSensor(api);
+      platform.configureAccessory(cached);
+      await platform.configurePlugin();
+      expect(api.unregisterPlatformAccessories).toHaveBeenCalledWith(
+        PLUGIN_NAME,
+        PLATFORM_NAME,
+        [cached]
+      );
+      expect((platform as any).statusSensorAccessories.size).toBe(0);
+    }
+  );
+
+  it("adds no sensors for a skipped vacuum after a login", async () => {
+    const { api, platform } = setup({ skipDevices: "dev1" });
+    await platform.configurePlugin();
+    await platform.discoverDevices();
+    await platform.discoverDevices();
+    expect(hapRegistered(api).filter(isSensor)).toEqual([]);
+    expect(api.unregisterPlatformAccessories).not.toHaveBeenCalled();
+  });
+
+  it("removes the sensors of a vacuum that left the account and of an unknown kind", async () => {
+    const { api, platform, roborockAPI } = setup({
+      statusSensorDevices: "dev1,gone",
+    });
+    roborockAPI.getVacuumDeviceData = jest.fn((duid: string) =>
+      duid === "gone" ? undefined : { duid }
+    );
+    const gone = cachedSensor(api, "error", "gone");
+    const unknown = cachedSensor(api, "mopping");
+    platform.configureAccessory(gone);
+    platform.configureAccessory(unknown);
+    await platform.configurePlugin();
+    await platform.discoverDevices();
+    const removed = api.unregisterPlatformAccessories.mock.calls.flatMap(
+      (call: unknown[]) => call[2] as any[]
+    );
+    expect(removed.map((a: any) => a.UUID).sort()).toEqual(
+      [gone.UUID, unknown.UUID].sort()
+    );
+  });
+});

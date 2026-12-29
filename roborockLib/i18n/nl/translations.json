@@ -130,6 +130,8 @@
   "rss": "Signaalkwaliteit",
   "rtsp": "rtsp-stream",
   "sensor_dirty_time": "Tijd sinds de laatste reiniging van sensoren",
+  "sensor_cleaning": "Schoonmaken",
+  "sensor_error": "Storing",
   "set_carpet_clean_mode": "Tapijtvermijdingsmodus",
   "set_carpet_mode": "Tapijtboost",
   "set_custom_mode": "Stel de aangepaste modus of zuigkracht in",

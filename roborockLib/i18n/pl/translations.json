@@ -130,6 +130,8 @@
   "rss": "Jakość sygnału",
   "rtsp": "strumień rtsp",
   "sensor_dirty_time": "Czas od ostatniego czyszczenia czujników",
+  "sensor_cleaning": "Sprzątanie",
+  "sensor_error": "Błąd",
   "set_carpet_clean_mode": "Tryb unikania dywanów",
   "set_carpet_mode": "Wzmocnienie dywanu",
   "set_custom_mode": "Ustaw tryb niestandardowy lub moc ssania",

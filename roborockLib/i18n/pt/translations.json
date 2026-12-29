@@ -130,6 +130,8 @@
   "rss": "Qualidade do sinal",
   "rtsp": "fluxo rtsp",
   "sensor_dirty_time": "Tempo desde a última limpeza dos sensores",
+  "sensor_cleaning": "Limpeza",
+  "sensor_error": "Erro",
   "set_carpet_clean_mode": "Modo de evitar carpetes",
   "set_carpet_mode": "Impulso de carpete",
   "set_custom_mode": "Defina o modo personalizado ou potência de sucção",

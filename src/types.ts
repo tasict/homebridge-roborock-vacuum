@@ -17,6 +17,9 @@ export interface RoborockPlatformConfig extends PlatformConfig {
   // Devices with a return-to-dock action switch on the existing HAP bridge.
   // Absent or empty means disabled, independently of the vacuum protocol.
   returnToDockDevices?: string | string[];
+  // Devices with cleaning and error contact sensors on the existing HAP
+  // bridge. Absent or empty means disabled.
+  statusSensorDevices?: string | string[];
   currentRoomMqtt?: {
     enabled?: boolean;
     brokerUrl?: string;

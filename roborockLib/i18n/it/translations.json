@@ -130,6 +130,8 @@
   "rss": "Qualità del segnale",
   "rtsp": "flusso rtsp",
   "sensor_dirty_time": "Tempo trascorso dall'ultima pulizia dei sensori",
+  "sensor_cleaning": "Pulizia",
+  "sensor_error": "Errore",
   "set_carpet_clean_mode": "Modalità Evita tappeto",
   "set_carpet_mode": "Potenziamento del tappeto",
   "set_custom_mode": "Imposta la modalità personalizzata o la potenza di aspirazione",

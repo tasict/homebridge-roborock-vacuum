@@ -51,6 +51,8 @@ const matterSelected = new Set();
 const matterSceneSelected = new Set();
 // Devices with an optional HomeKit return-to-dock action switch (off by default).
 const returnToDockSelected = new Set();
+// Devices with cleaning and error contact sensors on HomeKit (off by default).
+const statusSensorSelected = new Set();
 // Per-device Matter pairing info (duid -> entry), fetched lazily.
 let matterPairings = null;
 let matterBridgePairing = null;
@@ -215,6 +217,10 @@ async function loadConfig() {
   parseDeviceIds(config.returnToDockDevices).forEach((id) =>
     returnToDockSelected.add(id)
   );
+  statusSensorSelected.clear();
+  parseDeviceIds(config.statusSensorDevices).forEach((id) =>
+    statusSensorSelected.add(id)
+  );
   elements.debugMode.checked = Boolean(config.debugMode);
 
   const roomMqtt = config.currentRoomMqtt || {};
@@ -291,6 +297,10 @@ function getMatterSceneDevices() {
 
 function getReturnToDockDevices() {
   return [...returnToDockSelected].join(",");
+}
+
+function getStatusSensorDevices() {
+  return [...statusSensorSelected].join(",");
 }
 
 async function loadMatterStatus() {
@@ -467,6 +477,40 @@ function currentProtocol(deviceId) {
   return "hap";
 }
 
+// A per-device option that adds accessories to the plugin's HomeKit bridge,
+// whichever protocol the vacuum itself uses. `selected` holds the device IDs
+// it is on for; update() follows a change of the vacuum's protocol.
+function renderHomeKitToggle(
+  deviceId,
+  protocol,
+  { selected, label, title, saved }
+) {
+  const element = document.createElement("label");
+  element.className = "scene-toggle";
+  element.title = title;
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.className = "rr-switch-input";
+  checkbox.setAttribute("role", "switch");
+  checkbox.addEventListener("change", () => {
+    if (checkbox.checked) {
+      selected.add(deviceId);
+    } else {
+      selected.delete(deviceId);
+    }
+    saveCredentials();
+    showToast("warning", saved);
+  });
+  element.append(checkbox, ` ${label}`);
+
+  const update = (value) => {
+    checkbox.checked = selected.has(deviceId);
+    element.style.display = value === "skip" ? "none" : "";
+  };
+  update(protocol);
+  return { element, update };
+}
+
 function setDeviceProtocol(deviceId, protocol) {
   const skipped = getSkipDeviceSet();
   skipped.delete(deviceId);
@@ -476,6 +520,7 @@ function setDeviceProtocol(deviceId, protocol) {
   if (protocol === "skip") {
     skipped.add(deviceId);
     returnToDockSelected.delete(deviceId);
+    statusSensorSelected.delete(deviceId);
   } else if (protocol === "matter") {
     matterSelected.add(deviceId);
     // Scene buttons default to enabled when a device is switched to Matter;
@@ -758,32 +803,21 @@ function renderDiscoveredDevices(devices) {
     sceneToggle.append(sceneCheckbox, " Bridge scene buttons over Matter");
     sceneToggle.style.display = current === "matter" ? "" : "none";
 
-    const returnToDockToggle = document.createElement("label");
-    returnToDockToggle.className = "scene-toggle";
-    const returnToDockCheckbox = document.createElement("input");
-    returnToDockCheckbox.type = "checkbox";
-    returnToDockCheckbox.className = "rr-switch-input";
-    returnToDockCheckbox.setAttribute("role", "switch");
-    returnToDockCheckbox.checked = returnToDockSelected.has(device.duid);
-    returnToDockCheckbox.addEventListener("change", () => {
-      if (returnToDockCheckbox.checked) {
-        returnToDockSelected.add(device.duid);
-      } else {
-        returnToDockSelected.delete(device.duid);
-      }
-      saveCredentials();
-      showToast(
-        "warning",
-        "Return-to-dock action switch setting saved. Restart Homebridge to apply."
-      );
+    const returnToDockToggle = renderHomeKitToggle(device.duid, current, {
+      selected: returnToDockSelected,
+      label: "Return-to-dock action switch",
+      title:
+        "A switch on the plugin's HomeKit bridge that sends this vacuum to its dock, for Apple Home automations. Works for HomeKit and Matter vacuums; no separate pairing needed.",
+      saved:
+        "Return-to-dock action switch setting saved. Restart Homebridge to apply.",
     });
-    returnToDockToggle.append(
-      returnToDockCheckbox,
-      " Return-to-dock action switch"
-    );
-    returnToDockToggle.title =
-      "A switch on the plugin's HomeKit bridge that sends this vacuum to its dock, for Apple Home automations. Works for HomeKit and Matter vacuums; no separate pairing needed.";
-    returnToDockToggle.style.display = current === "skip" ? "none" : "";
+    const statusSensorToggle = renderHomeKitToggle(device.duid, current, {
+      selected: statusSensorSelected,
+      label: "Cleaning and error sensors",
+      title:
+        "Two contact sensors on the plugin's HomeKit bridge, for Apple Home automations and notifications: one is open while this vacuum cleans, the other while it or its dock reports an error. Works for HomeKit and Matter vacuums; no separate pairing needed.",
+      saved: "Sensor setting saved. Restart Homebridge to apply.",
+    });
 
     // Filled by renderDeviceErrors when the device reports an error.
     const errorBox = document.createElement("div");
@@ -794,7 +828,11 @@ function renderDiscoveredDevices(devices) {
 
     const settings = document.createElement("div");
     settings.className = "rr-device-options";
-    settings.append(sceneToggle, returnToDockToggle);
+    settings.append(
+      sceneToggle,
+      returnToDockToggle.element,
+      statusSensorToggle.element
+    );
     const foot = document.createElement("div");
     foot.className = "rr-device-foot";
     foot.append(settings, mapEntry);
@@ -810,8 +848,8 @@ function renderDiscoveredDevices(devices) {
       setDeviceProtocol(device.duid, select.value);
       sceneCheckbox.checked = matterSceneSelected.has(device.duid);
       sceneToggle.style.display = select.value === "matter" ? "" : "none";
-      returnToDockCheckbox.checked = returnToDockSelected.has(device.duid);
-      returnToDockToggle.style.display = select.value === "skip" ? "none" : "";
+      returnToDockToggle.update(select.value);
+      statusSensorToggle.update(select.value);
       mapEntry.style.display = select.value === "skip" ? "none" : "";
       showProtocol(select.value);
     });
@@ -1050,6 +1088,7 @@ async function saveCredentials() {
     // legacy "scenes enabled for every Matter device" default.
     matterSceneDevices: getMatterSceneDevices(),
     returnToDockDevices: getReturnToDockDevices(),
+    statusSensorDevices: getStatusSensorDevices(),
     debugMode,
   });
 }

@@ -168,15 +168,13 @@ async function openSettings(
   runInContext(`renderDiscoveredDevices(${JSON.stringify(devices)});`, context);
   await new Promise((resolve) => setImmediate(resolve));
 
-  function controls(id = "robot-a") {
+  function controls(id = "robot-a", text = "Return-to-dock action switch") {
     const row = getElementById("discovered-devices")
       .querySelectorAll(".device-row")
       .find((element) => element.dataset.duid === id)!;
     const label = row
       .querySelectorAll("label")
-      .find((element) =>
-        element.textContent.includes("Return-to-dock action switch")
-      )!;
+      .find((element) => element.textContent.includes(text))!;
     return {
       label,
       checkbox: label.querySelector("input")!,
@@ -303,6 +301,43 @@ describe("return-to-dock custom UI", () => {
     const ui = await openSettings({ skipDevices: "robot-a" });
     expect(ui.controls().label.style.display).toBe("none");
     expect(ui.controls("robot-b").label.style.display).toBe("");
+  });
+});
+
+describe("status sensors custom UI", () => {
+  const sensors = (ui: Awaited<ReturnType<typeof openSettings>>, id?: string) =>
+    ui.controls(id, "Cleaning and error sensors");
+
+  it("is off by default and saves each vacuum's choice on its own", async () => {
+    const ui = await openSettings({
+      matterDevices: "robot-b",
+      returnToDockDevices: "robot-a",
+    });
+    expect(sensors(ui).checkbox.checked).toBe(false);
+    const { checkbox } = sensors(ui, "robot-b");
+    checkbox.checked = true;
+    await checkbox.change();
+    expect(ui.config().statusSensorDevices).toBe("robot-b");
+    expect(ui.config().returnToDockDevices).toBe("robot-a");
+    checkbox.checked = false;
+    await checkbox.change();
+    expect(ui.config().statusSensorDevices).toBe("");
+  });
+
+  it("restores saved choices, keeps them across protocols and drops a skipped vacuum", async () => {
+    const ui = await openSettings({
+      statusSensorDevices: ["robot-a", "robot-b"],
+    });
+    const { protocol, checkbox, label } = sensors(ui);
+    expect(checkbox.checked).toBe(true);
+    protocol.value = "matter";
+    await protocol.change();
+    expect(ui.config().statusSensorDevices).toBe("robot-a,robot-b");
+    protocol.value = "skip";
+    await protocol.change();
+    expect(ui.config().statusSensorDevices).toBe("robot-b");
+    expect(checkbox.checked).toBe(false);
+    expect(label.style.display).toBe("none");
   });
 });
 

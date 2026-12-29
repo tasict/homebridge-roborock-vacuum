@@ -130,6 +130,8 @@
   "rss": "Signalqualität",
   "rtsp": "RTSP-Stream",
   "sensor_dirty_time": "Zeit seit der letzten Reinigung der Sensoren",
+  "sensor_cleaning": "Reinigung",
+  "sensor_error": "Störung",
   "set_carpet_clean_mode": "Teppichvermeidungsmodus",
   "set_carpet_mode": "Teppich-Boost",
   "set_custom_mode": "Stellen Sie den benutzerdefinierten Modus oder die Saugleistung ein",

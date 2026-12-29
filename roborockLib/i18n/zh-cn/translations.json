@@ -130,6 +130,8 @@
   "rss": "信号质量",
   "rtsp": "rtsp流",
   "sensor_dirty_time": "自上次清洁传感器以来的时间",
+  "sensor_cleaning": "清扫中",
+  "sensor_error": "故障",
   "set_carpet_clean_mode": "地毯回避模式",
   "set_carpet_mode": "地毯提升",
   "set_custom_mode": "设置自定义模式或吸力",

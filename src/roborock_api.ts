@@ -104,6 +104,7 @@ export interface RoborockApi {
   isQ10Device(duid: string): boolean;
   isMapDiscoveryRunning(duid: string): boolean;
   onlineChecker(duid: string): Promise<boolean>;
+  pollStatus(duid: string): Promise<boolean>;
 
   // Map view
   getMapV1(duid: string): Promise<Buffer | null>;
